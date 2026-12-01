@@ -745,11 +745,11 @@ tbody tr{
       <label>Ημερομηνία Αρχικής Λήξης<input id="fExpiry" type="date"></label>
       <label>Ημερομηνία Λήξης με Παράταση<input id="fExtensionExpiry" type="date"><span class="help">Εάν συμπληρωθεί, αντικαθιστά την αρχική ημερομηνία για τον υπολογισμό της λήξης.</span></label>
       <label>ΦΠΑ σύμβασης (%)<input id="fVat" type="number" step="0.01" value="24"></label>
-      <label class="wide">Διαδρομή Excel στο OneDrive
+      <label class="wide" id="excelPathField">Διαδρομή Excel στο OneDrive
         <input id="fExcelPath" placeholder="π.χ. ΣΥΜΒΑΣΕΙΣ/2026/Π_03_2026.xlsx">
         <span class="help">Το πρόγραμμα Παραλαβών θα διαβάζει αυτόματα τον υπάρχοντα πίνακα.</span>
       </label>
-      <label>Φύλλο Excel<input id="fExcelSheet" value="ΣΥΜΒΑΣΗ"></label>
+      <label id="excelSheetField">Φύλλο Excel<input id="fExcelSheet" value="ΣΥΜΒΑΣΗ"></label>
       <label>Αρχείο Σύμβασης<input id="fContractFile" type="file"></label>
     </div>
   </div>
@@ -1721,9 +1721,10 @@ function render(){
   body.appendChild(rowsFragment);
 }
 function openParalaves(contractId=""){window.location.href="paralaves.html"+(contractId?`?contractId=${encodeURIComponent(contractId)}`:"")}
-function openNewRecord(){if(!workspaceAdmin)return;currentEditingId=null;document.getElementById("dialogTitle").textContent="Νέα εγγραφή";document.getElementById("recordForm").reset();document.getElementById("fYear").value=document.getElementById("yearFilter").value||2026;document.getElementById("fVat").value="24";document.getElementById("fDepartment").value="";document.getElementById("fExcelSheet").value="ΣΥΜΒΑΣΗ";document.getElementById("deleteBtn").classList.add("hidden");document.getElementById("recordDialog").showModal()}
+function setExcelFieldsVisible(visible){for(const key of ["excelPathField","excelSheetField"])document.getElementById(key).classList.toggle("hidden",!visible);}
+function openNewRecord(){if(!workspaceAdmin)return;setExcelFieldsVisible(false);currentEditingId=null;document.getElementById("dialogTitle").textContent="Νέα εγγραφή";document.getElementById("recordForm").reset();document.getElementById("fYear").value=document.getElementById("yearFilter").value||2026;document.getElementById("fVat").value="24";document.getElementById("fDepartment").value="";document.getElementById("fExcelSheet").value="ΣΥΜΒΑΣΗ";document.getElementById("deleteBtn").classList.add("hidden");document.getElementById("recordDialog").showModal()}
 function editRecord(x){
-  if(!workspaceAdmin)return;
+  if(!workspaceAdmin)return;setExcelFieldsVisible(true);
   const r=records.find(a=>a.id===x);if(!r)return;currentEditingId=x;document.getElementById("dialogTitle").textContent="Επεξεργασία εγγραφής";
   const vals={fYear:r.year||2026,fStudyNo:r.studyNo||"",fDepartment:r.department||"",fAgency:r.agency||"",fStudyAuthor:r.studyAuthor||"",fResponsibleDirectorate:r.responsibleDirectorate||"",fExecution:r.execution||"",fTitle:r.title||"",fStudyBudget:euro(r.studyBudget||0),fContractor:r.contractor||"",fContractBudget:euro(r.contractBudget||0),fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||"",fExtensionExpiry:r.extensionExpiry||"",fVat:r.vat??24,fExcelPath:r.excelPath||"",fExcelSheet:r.excelSheet||"ΣΥΜΒΑΣΗ"};
   Object.entries(vals).forEach(([k,v])=>document.getElementById(k).value=v);document.getElementById("deleteBtn").classList.remove("hidden");document.getElementById("recordDialog").showModal()
@@ -1742,7 +1743,7 @@ document.getElementById("recordForm").addEventListener("submit",async e=>{
     if(optionRaw && (!Number.isFinite(optionValue) || optionValue<0 || !/[0-9]/.test(optionRaw)))throw Error("Μη έγκυρο ποσό προαίρεσης.");
     r.optionAmount=Math.round(optionValue*100)/100;
     r.expiry=fExpiry.value;r.extensionExpiry=fExtensionExpiry.value;
-    r.vat=Number(fVat.value||24);if(r.excelPath!==fExcelPath.value.trim()){delete r.excelRef; r.excelPath=fExcelPath.value.trim();if(r.excelPath)r.excelRef=await excelRefFromPath(r.excelPath);}r.excelSheet=toUpperText(fExcelSheet.value.trim())||"ΣΥΜΒΑΣΗ";
+    r.vat=Number(fVat.value||24);if(currentEditingId){const path=fExcelPath.value.trim();if((r.excelPath||"")!==path){const ref=path?await excelRefFromPath(path):null;r.excelPath=path;if(ref)r.excelRef=ref;else delete r.excelRef;}r.excelSheet=toUpperText(fExcelSheet.value.trim())||"ΣΥΜΒΑΣΗ";}else{r.excelPath="";r.excelSheet="ΣΥΜΒΑΣΗ";}
     const file=fContractFile.files[0];if(file){
       const uploadedContract=await uploadContractFile(r,file);
       r.contractFileUrl=uploadedContract.webUrl;
