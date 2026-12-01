@@ -700,7 +700,7 @@ tbody tr{
 <input id="invoiceFilesInput" type="file" multiple class="hidden" onchange="handleCategoryUpload('invoice', this)">
 
 <dialog id="docsDialog" style="width:min(1100px,96vw);max-height:91vh">
-  <div class="dialog-head"><h2 id="docsTitle">ΑΡΧΕΙΑ ΣΥΜΒΑΣΗΣ</h2><button type="button" class="btn-gray" onclick="document.getElementById('docsDialog').close()">✕</button></div>
+  <div class="dialog-head"><h2 id="docsTitle">ΑΡΧΕΙΑ ΣΥΜΒΑΣΗΣ</h2><button type="button" class="btn-gray" onclick="if(!documentsBusy)document.getElementById('docsDialog').close()">✕</button></div>
   <div class="dialog-body">
     <p style="margin:0 0 12px;color:#475569">ULTRA FAST — Οργανωμένα αρχεία της σύμβασης. Τα παλαιά έγγραφα παραμένουν στη θέση τους στο OneDrive.</p>
     <div class="docs-toolbar">
@@ -1145,9 +1145,26 @@ window.addEventListener('focus',syncVisibleContracts);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncVisibleContracts();});
 setInterval(syncVisibleContracts,20000);
 
+// Lazy loading: index retains only receipt summaries, never receipt line items.
+let balanceSummaryCache=null;
+async function readBalanceSummaries(){
+ const url=GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+PAR_FILE);
+ const a=await getAccount();const key=JSON.stringify([a?.homeAccountId,routeWorkspace(url)]);
+ const meta=async()=>{const r=await graph(url+'?$select=id,eTag');if(!r.ok)throw Error('HTTP '+r.status);return (await r.json()).eTag;};
+ for(let i=0;i<3;i++){
+  const tag=await meta();
+  if(tag&&balanceSummaryCache?.key===key&&balanceSummaryCache.tag===tag)return balanceSummaryCache.data;
+  const p=await readJsonFile(PAR_FILE);
+  if(!Array.isArray(p?.contracts))throw Error('Μη έγκυρη βάση παραλαβών.');
+  const data={updatedAt:p.updatedAt,contracts:p.contracts.filter(l=>l.summary).map(l=>({contractId:l.contractId,summary:{remainingNet:l.summary.remainingNet,remainingWithVat:l.summary.remainingWithVat,includesOption:l.summary.includesOption,optionAmountGross:l.summary.optionAmountGross,updatedAt:l.summary.updatedAt}}))};
+  if(!tag){balanceSummaryCache=null;return data;}
+  if(tag===await meta()){balanceSummaryCache={key,tag,data};return data;}
+ }
+ throw Error('Η βάση παραλαβών αλλάζει. Δοκιμάστε ξανά.');
+}
 async function refreshFromParalaves(showMessage=true){
   try{
-    const p=await readJsonFile(PAR_FILE);
+    const p=await readBalanceSummaries();
     const ledgers=Array.isArray(p?.contracts)?p.contracts:[];
     let n=0,changed=false;
     const ledgerById=new Map();for(const l of ledgers)if(!ledgerById.has(l.contractId))ledgerById.set(l.contractId,l);
@@ -1425,7 +1442,7 @@ async function uploadCategoryFile(record,file,type){
    Οργανωμένο αρχείο εγγράφων σύμβασης – διατηρεί legacy links
    ============================================================ */
 const DOC_CATEGORIES={study:'ΜΕΛΕΤΗ',contract:'ΣΥΜΒΑΣΗ',assignment:'ΔΙΑΔΙΚΑΣΙΕΣ ΑΝΑΘΕΣΗΣ',invoice:'ΤΙΜΟΛΟΓΙΑ',minutes:'ΠΡΑΚΤΙΚΑ ΠΑΡΑΛΑΒΗΣ',receipt:'ΠΑΡΑΛΑΒΕΣ / ΔΕΛΤΙΑ',correspondence:'ΑΛΛΗΛΟΓΡΑΦΙΑ',other:'ΛΟΙΠΑ'};
-let documentsRecordId=null, documentsBusy=false;
+let documentsRecordId=null, documentsBusy=false, docsReadGeneration=0;
 function contractDocuments(record){
  const out=[];
  const add=(category,file)=>{if(file && (file.id||file.webUrl))out.push({category,...file});};
@@ -1450,7 +1467,7 @@ function drawContractDocuments(){
 }
 async function openContractDocuments(recordId){
  const r=records.find(x=>x.id===recordId);if(!r)return;
- documentsRecordId=recordId;sharedDisplayed=[];
+ documentsRecordId=recordId;sharedDisplayed=[];displayedDocs=[];
  document.getElementById('docsTitle').textContent='ΑΡΧΕΙΑ — '+(r.studyNo||'')+' — '+(r.contractor||r.title||'');
  document.getElementById('docsMessage').textContent=workspace()?'Κοινόχρηστος χώρος ενεργός — νέα αρχεία στο SharedDocuments.':'Δεν έχει συνδεθεί κοινόχρηστος χώρος. Πάτησε «Κοινόχρηστος φάκελος» στην κεντρική σελίδα πριν ανεβάσεις αρχεία.';
  document.getElementById('docsInput').value='';
@@ -1500,7 +1517,7 @@ async function docChild(parent,name,create=false){
  try{await docRequest(parent+'/children',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});}catch(e){if(e.status!==409)throw e;}
  const m=await (await docRequest(url)).json();if(!m.folder)throw Error(name+' δεν είναι φάκελος.');return driveItemURL(m.parentReference.driveId,m.id);
 }
-async function docChildren(parent){let url=parent+'/children',out=[];while(url){const j=await (await docRequest(url)).json();out.push(...(j.value||[]));url=j['@odata.nextLink']||'';}return out;}
+async function docChildren(parent){let url=parent+'/children?$select=id,name,folder,file,parentReference,webUrl,eTag',out=[];while(url){const j=await (await docRequest(url)).json();out.push(...(j.value||[]));url=j['@odata.nextLink']||'';}return out;}
 const actualDocFolderNames=new Map();
 async function docRecordRoot(record,create=false){
  const root=await docRoot();const shared=await docChild(root,SHARED_DOCS,create&&workspaceAdmin);
@@ -1511,7 +1528,7 @@ async function docRecordRoot(record,create=false){
  if(!matches.length){if(!create)return null;const url=await docChild(shared,name,true);actualDocFolderNames.set(record.id,name);return url;}
  const f=matches[0],url=driveItemURL(f.parentReference.driveId,f.id);
  actualDocFolderNames.set(record.id,f.name);
- if(workspaceAdmin&&f.name!==name){
+ if(create&&workspaceAdmin&&f.name!==name){
   try{const renamed=await (await docRequest(url,{method:'PATCH',headers:{'Content-Type':'application/json',...(f.eTag?{'If-Match':f.eTag}:{})},body:JSON.stringify({name})})).json();actualDocFolderNames.set(record.id,renamed.name||name);}
   catch(e){console.warn('Η μετονομασία δεν ολοκληρώθηκε, διατηρείται ο υπάρχων φάκελος:',e.message);}
  }
@@ -1571,9 +1588,10 @@ async function migrateAllDocuments(){
 function actualDocFolderName(record){return actualDocFolderNames.get(record.id)||sharedRecordFolder(record);}
 async function refreshSharedDocuments(){
  const r=records.find(x=>x.id===documentsRecordId);if(!r)return;
+ const generation=++docsReadGeneration;const current=()=>generation===docsReadGeneration&&documentsRecordId===r.id&&document.getElementById('docsDialog').open;
  const msg=document.getElementById('docsMessage');msg.textContent='Ανάγνωση κοινόχρηστων αρχείων…';
- try{const base=await docRecordRoot(r);const out=[];if(base){const folders=(await docChildren(base)).filter(f=>f.folder);for(let i=0;i<folders.length;i+=4){const batch=await Promise.all(folders.slice(i,i+4).map(async folder=>{const cat=Object.keys(DOC_CATEGORIES).find(k=>sharedCategoryFolder(DOC_CATEGORIES[k])===folder.name)||'other';return (await docChildren(driveItemURL(folder.parentReference.driveId,folder.id))).filter(f=>f.file).map(f=>({category:cat,id:f.id,driveId:f.parentReference.driveId,name:legacyDisplayName(f.name),legacyToken:legacySourceToken(f.name),webUrl:f.webUrl,shared:true}));}));out.push(...batch.flat());}}if(documentsRecordId!==r.id)return false;sharedDisplayed=out;drawContractDocuments();msg.textContent='Κοινόχρηστα αρχεία: '+out.length+' — SharedDocuments / '+actualDocFolderName(r);return true;
- }catch(e){msg.textContent='ΣΦΑΛΜΑ ΑΝΑΓΝΩΣΗΣ: '+e.message;return false;}
+ try{const base=await docRecordRoot(r);if(!current())return false;const out=[];if(base){const folders=(await docChildren(base)).filter(f=>f.folder);for(let i=0;i<folders.length;i+=4){if(!current())return false;const batch=await Promise.all(folders.slice(i,i+4).map(async folder=>{const cat=Object.keys(DOC_CATEGORIES).find(k=>sharedCategoryFolder(DOC_CATEGORIES[k])===folder.name)||'other';return (await docChildren(driveItemURL(folder.parentReference.driveId,folder.id))).filter(f=>f.file).map(f=>({category:cat,id:f.id,driveId:f.parentReference.driveId,name:legacyDisplayName(f.name),legacyToken:legacySourceToken(f.name),webUrl:f.webUrl,shared:true}));}));out.push(...batch.flat());}}if(!current())return false;sharedDisplayed=out;drawContractDocuments();msg.textContent='Κοινόχρηστα αρχεία: '+out.length+' — SharedDocuments / '+actualDocFolderName(r);return true;
+ }catch(e){if(current())msg.textContent='ΣΦΑΛΜΑ ΑΝΑΓΝΩΣΗΣ: '+e.message;return false;}
 }
 async function uploadContractDocuments(){
  if(documentsBusy)return;
@@ -1800,6 +1818,11 @@ function normalizeAllStoredText(){
 }
 
 window.addEventListener("DOMContentLoaded",async()=>{
+  document.getElementById('docsDialog').addEventListener('cancel',e=>{if(documentsBusy)e.preventDefault();});
+  document.getElementById('docsDialog').addEventListener('close',()=>{
+    ++docsReadGeneration;documentsRecordId=null;sharedDisplayed=[];displayedDocs=[];actualDocFolderNames.clear();
+    document.getElementById('docsFolders').replaceChildren();document.getElementById('docsInput').value='';
+  });
   enableUppercaseInputs();
   setupCurrencyInput(document.getElementById("fStudyBudget"));
   setupCurrencyInput(document.getElementById("fContractBudget"));
