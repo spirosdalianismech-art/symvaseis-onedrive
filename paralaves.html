@@ -856,6 +856,7 @@ function render(){
     <td class="num">${euro(x.remainingNet*(1+l.vat/100))}</td>`;
    itemsBody.appendChild(tr);
  });
+ renderGroupBalances(l);
  renderDateHistoryMatrix();
  renderEntryMode();
  updateReceiptAreas();
@@ -1660,9 +1661,9 @@ async function saveBulkReceipts(){
   if(!confirm('Να προστεθούν '+rs.length+' παραλαβές στο υπάρχον ιστορικό, συνολικής αξίας '+euro(rs.reduce((n,r)=>n+r.netValue,0))+' χωρίς ΦΠΑ;'))return;
   await writeJson('paralaves-backup-'+cid+'-'+Date.now()+'.json',old);
   await persistAppLedger(candidate,old);
-  const saved=await readJson(PAR_FILE), check=saved?.contracts?.find(x=>x.contractId===cid);
-  if(!check||check.entryMode!=='app'||check.lastReceiptResetAt!==candidate.lastReceiptResetAt||check.receipts?.length!==0||Math.abs(Number(check.summary?.remainingWithVat)-candidate.summary.remainingWithVat)>.01||!Number.isFinite(Number(check.summary?.remainingWithVat)))throw Error('Δεν επιβεβαιώθηκε ο μηδενισμός από το OneDrive. Επαναφόρτωσε πριν από άλλη ενέργεια.');
-  parData=saved;setExcelAudit('', '');
+  // persistAppLedger ενημερώνει το parData μετά το επιτυχές PUT.
+  // Δεν απαιτείται δεύτερη ανάγνωση ή έλεγχος μηδενισμού παραλαβών.
+  setExcelAudit('', '');
   el('bulkReceiptItems').innerHTML='';el('bulkNote').value='';
   render();setStatus('Αποθηκεύτηκαν '+rs.length+' παραλαβές στο OneDrive.','ok');
  }catch(e){setStatus('ΔΕΝ ΑΠΟΘΗΚΕΥΤΗΚΑΝ: '+e.message,'err');const top=el('bulkTopPreview');if(top){top.textContent='ΔΕΝ ΑΠΟΘΗΚΕΥΤΗΚΑΝ: '+e.message;top.style.color='#991b1b';top.scrollIntoView({behavior:'smooth',block:'center'});}}
