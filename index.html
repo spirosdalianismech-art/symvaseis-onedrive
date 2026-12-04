@@ -620,6 +620,21 @@ tbody tr{
 </style>
 <style>.settings-menu{position:relative}.settings-menu summary{cursor:pointer;background:#e5e7eb;padding:10px 14px;border-radius:7px;font-weight:600;list-style:none}.settings-items{position:absolute;right:0;top:100%;min-width:245px;background:white;box-shadow:0 5px 20px #0003;padding:10px;display:grid;gap:8px;z-index:30}.settings-items button{text-align:left}body.collaborator #bulkDocsBtn,body.collaborator button[onclick^="editRecord("],body.collaborator button[onclick="openNewRecord()"],body.collaborator button[onclick="migrateExcelReferences()"],body.collaborator button[onclick="publishPublicData()"],body.collaborator button[onclick="openPublicView()"]{display:none!important}</style>
 <style>body.collaborator #exportWorkspaceCodeBtn{display:none!important}</style>
+<style>
+/* Sticky contract headings: preserve the existing horizontal scroll. */
+@media screen {
+  #contractsTable > thead > tr > th {
+    position: relative;
+    z-index: 2;
+    transform: translateY(var(--contracts-header-offset, 0px));
+    background: #17365d;
+  }
+}
+@media print {
+  #contractsTable > thead > tr > th { transform: none !important; }
+  #contractsTable > thead { display: table-header-group; }
+}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -670,7 +685,7 @@ tbody tr{
   </section>
   <div class="panel">
     <div class="table-wrap">
-      <table>
+      <table id="contractsTable">
         <thead><tr>
           <th>ΕΝΕΡΓΕΙΕΣ</th>
           <th>Α/Α<br>ΜΕΛΕΤΗΣ</th>
@@ -1829,6 +1844,34 @@ window.addEventListener("DOMContentLoaded",async()=>{
   setupCurrencyInput(document.getElementById("fOptionAmount"));
   try{const a=await getAccount();if(a){setStatus("Συνδεδεμένος ως "+a.username,"ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}else{populateYears();render()}}catch(e){setStatus(e.message,"error")}
 });
+</script>
+<script>
+// Keep headings below the actual toolbar height, even when it wraps.
+(function(){
+  const table=document.getElementById('contractsTable');
+  const head=table.tHead;
+  const toolbar=document.querySelector('.topbar');
+  let frame=0, previous=-1;
+  function update(){
+    frame=0;
+    const top=toolbar.getBoundingClientRect().bottom;
+    const h=head.getBoundingClientRect();
+    const t=table.getBoundingClientRect();
+    const offset=Math.max(0,Math.min(top-h.top,t.bottom-h.bottom));
+    if(offset!==previous){
+      table.style.setProperty('--contracts-header-offset',offset+'px');
+      previous=offset;
+    }
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+  window.addEventListener('scroll',schedule,{passive:true});
+  window.addEventListener('resize',schedule,{passive:true});
+  if(typeof ResizeObserver!=='undefined'){
+    const observer=new ResizeObserver(schedule);
+    [toolbar,table,document.querySelector('.container')].forEach(el=>observer.observe(el));
+  }
+  schedule();
+})();
 </script>
 </body>
 </html>
