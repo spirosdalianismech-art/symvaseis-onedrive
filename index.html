@@ -207,6 +207,7 @@ async function publicFilesForRecord(r){
 }
 
 async function publishPublicData(){
+ if(!workspaceAdmin)return;
  if(workspace()){alert("Η δημόσια δημοσίευση είναι απενεργοποιημένη στον κοινόχρηστο χώρο.");return;}
   if(publicSyncBusy)return;publicSyncBusy=true;
   try{return await publishPublicDataImpl();}finally{publicSyncBusy=false;}
@@ -651,6 +652,7 @@ body.collaborator .study-promote{display:none!important}
 .form-error{color:#991b1b;background:#fef2f2;padding:10px;border-radius:6px;margin-top:12px;white-space:pre-wrap}
 @media print{body.studies-view #contractsTable{min-width:0!important}body.studies-view #contractsTable th,body.studies-view #contractsTable td{min-width:0!important}}
 </style>
+<style>body:not(.workspace-owner) .owner-only{display:none!important}</style>
 </head>
 <body class="collaborator">
 <header>
@@ -684,14 +686,16 @@ body.collaborator .study-promote{display:none!important}
   <button class="btn-gray" onclick="window.print()">🖨 Εκτύπωση</button>
   <details class="settings-menu"><summary>⚙ Ρυθμίσεις</summary><div class="settings-items">
   <button class="btn-blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button>
-  <button class="btn-gray" id="exportWorkspaceCodeBtn" onclick="exportWorkspaceCode()">Κωδικός σύνδεσης συνεργάτη</button>
-  <button id="bulkDocsBtn" class="btn-green" onclick="migrateAllDocuments()">Συγχρονισμός παλαιών αρχείων</button>
-  <button class="btn-blue" onclick="migrateExcelReferences()">Σύνδεση Excel με ID</button>
+  <button class="btn-blue owner-only" type="button" onclick="configureIndexEditor()">ΔΙΚΑΙΩΜΑΤΑ ΥΠΕΥΘΥΝΟΥ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ</button>
+  <button class="btn-gray owner-only" id="exportWorkspaceCodeBtn" onclick="exportWorkspaceCode()">Κωδικός σύνδεσης συνεργάτη</button>
+  <button id="bulkDocsBtn" class="btn-green owner-only" onclick="migrateAllDocuments()">Συγχρονισμός παλαιών αρχείων</button>
+  <button class="btn-blue owner-only" onclick="migrateExcelReferences()">Σύνδεση Excel με ID</button>
   </div></details>
 </div>
 
 <div class="container">
   <div id="status">Πατήστε «Σύνδεση Microsoft».</div>
+  <div id="indexRoleInfo" style="font-size:12px;color:#475569;margin:0 0 10px" aria-live="polite"></div>
   <div class="cards">
     <div class="card"><div class="label" id="countLabel">Εγγραφές έτους</div><div class="value" id="countCard">0</div></div>
     <div class="card"><div class="label">Προϋπολογισμός μελετών</div><div class="value" id="studyCard">0,00 €</div></div>
@@ -715,7 +719,7 @@ body.collaborator .study-promote{display:none!important}
           <th>ΤΜΗΜΑ</th>
           <th>ΦΟΡΕΑΣ</th>
           <th>ΤΙΤΛΟΣ<br>ΜΕΛΕΤΗΣ</th>
-          <th>ΤΡΟΠΟΣ<br>ΕΚΤΕΛΕΣΗΣ</th>
+          <th>ΤΡΟΠΟΣ<br>ΑΝΑΘΕΣΗΣ</th>
           <th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br><span>ΜΕΛΕΤΗΣ</span></th>
           <th class="contractor-heading">ΑΝΑΔΟΧΟΣ<br><span>/ ΕΤΑΙΡΕΙΑ</span></th>
           <th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br><span>ΣΥΜΒΑΣΗΣ</span></th>
@@ -771,7 +775,14 @@ body.collaborator .study-promote{display:none!important}
       <label>Φορέας<input id="fAgency"></label>
        <label>Συντάξας Μελέτης<input id="fStudyAuthor" type="text" placeholder="ΟΝΟΜΑΤΕΠΩΝΥΜΟ"></label>
        <label>Αρμόδια Δ/νση<input id="fResponsibleDirectorate" type="text" placeholder="ΑΡΜΟΔΙΑ ΔΙΕΥΘΥΝΣΗ"></label>
-      <label>Τρόπος Εκτέλεσης<input id="fExecution"></label>
+      <label>Τρόπος Ανάθεσης<select id="fExecution">
+        <option value="">ΕΠΙΛΟΓΗ ΤΡΟΠΟΥ ΑΝΑΘΕΣΗΣ</option>
+        <option value="ΑΝΟΙΚΤΗ ΔΙΑΔΙΚΑΣΙΑ">ΑΝΟΙΚΤΗ ΔΙΑΔΙΚΑΣΙΑ</option>
+        <option value="ΑΠΕΥΘΕΙΑΣ ΑΝΑΘΕΣΗ">ΑΠΕΥΘΕΙΑΣ ΑΝΑΘΕΣΗ</option>
+        <option value="ΕΡΕΥΝΑ ΑΓΟΡΑΣ">ΕΡΕΥΝΑ ΑΓΟΡΑΣ</option>
+        <option value="ΔΙΕΘΝΗΣ ΔΙΑΓΩΝΙΣΜΟΣ">ΔΙΕΘΝΗΣ ΔΙΑΓΩΝΙΣΜΟΣ</option>
+        <option value="ΗΣΣΟΝΟΣ ΣΗΜΑΣΙΑΣ">ΗΣΣΟΝΟΣ ΣΗΜΑΣΙΑΣ</option>
+      </select></label>
       <label class="wide">Τίτλος Μελέτης<input id="fTitle" required></label>
       <label>Προϋπολογισμός Μελέτης<input id="fStudyBudget" type="text" inputmode="decimal" placeholder="0,00 €"></label>
       <label>Ανάδοχος / Εταιρεία<input id="fContractor"></label>
@@ -897,14 +908,50 @@ async function assertWorkspaceItem(ref){
 
 // Shared workspace: only the owner of the connected personal drive manages data.
 // Actual security must be provided by OneDrive ACLs; this is an additional UI/API guard.
-let workspaceAdmin=false;
+let workspaceAdmin=false, indexEditor=false, editorEmail='';
+const INDEX_EDITOR_FILE='symvaseis-editor.json';
+function canEditIndex(){return workspaceAdmin||indexEditor;}
+function editorEmailKey(v){return String(v||'').trim().toLowerCase();}
+function editorRoleURL(){return GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+INDEX_EDITOR_FILE);}
+function updateIndexRoleUI(){
+ document.body.classList.toggle('workspace-owner',workspaceAdmin);
+ document.body.classList.toggle('collaborator',!canEditIndex());
+ const info=document.getElementById('indexRoleInfo');
+ if(info)info.textContent=workspaceAdmin?'ΡΟΛΟΣ: ΔΙΑΧΕΙΡΙΣΤΗΣ'+(editorEmail?' | ΥΠΕΥΘΥΝΟΣ: '+editorEmail:' | Δεν έχει οριστεί υπεύθυνος.'):indexEditor?'ΡΟΛΟΣ: ΥΠΕΥΘΥΝΟΣ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ — ΠΑΡΑΛΑΒΕΣ ΜΟΝΟ ΠΡΟΒΟΛΗ':'ΡΟΛΟΣ: ΣΥΝΕΡΓΑΤΗΣ — ΠΡΟΒΟΛΗ ΚΑΙ ΑΝΕΒΑΣΜΑ ΕΓΓΡΑΦΩΝ';
+}
+async function readIndexEditor(){
+ const r=await graph(editorRoleURL()+':/content');
+ if(r.status===404)return '';
+ if(!r.ok)throw Error('Αδυναμία ανάγνωσης δικαιωμάτων (HTTP '+r.status+').');
+ const data=await r.json();return typeof data.email==='string'?editorEmailKey(data.email):'';
+}
+async function refreshIndexEditorRole(){
+ const previous=indexEditor;indexEditor=false;editorEmail='';
+ try{editorEmail=await readIndexEditor();const account=await getAccount();indexEditor=!workspaceAdmin&&!!workspace()&&!!editorEmail&&editorEmail===editorEmailKey(account?.username);}
+ catch(e){console.warn('Δικαιώματα υπευθύνου:',e.message);}
+ updateIndexRoleUI();return previous!==indexEditor;
+}
 async function identifyWorkspaceRole(){
- workspaceAdmin=false;
- document.body.classList.add('collaborator');
+ workspaceAdmin=false;indexEditor=false;editorEmail='';updateIndexRoleUI();
  if(!workspace()){workspaceAdmin=true;}else{
   try{const r=await graph(GROOT+'/me/drive?$select=id');if(r.ok)workspaceAdmin=(await r.json()).id===workspace().driveId;}catch(e){console.warn('Workspace role:',e.message);}
  }
- document.body.classList.toggle('collaborator',!workspaceAdmin);
+ await refreshIndexEditorRole();
+}
+async function configureIndexEditor(){
+ if(!workspaceAdmin||!workspace()){alert('Συνδέσου ως ιδιοκτήτης στον κοινόχρηστο φάκελο.');return;}
+ try{
+ const old=await readIndexEditor();
+ const raw=prompt('Email σύνδεσης Microsoft του ΕΝΟΣ υπευθύνου μελετών και συμβάσεων. Κενό = κατάργηση του ρόλου. Οι παραλαβές παραμένουν μόνο για προβολή.',old);
+ if(raw===null)return;const email=editorEmailKey(raw);
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Πληκτρολόγησε έγκυρο email λογαριασμού Microsoft.');
+ if(email===editorEmailKey((await getAccount())?.username))throw Error('Ο ιδιοκτήτης έχει ήδη όλα τα δικαιώματα.');
+ if(email&&!confirm('Να οριστεί ο '+email+' ως ο μοναδικός υπεύθυνος;\n\nΣτο OneDrive χρειάζεται ΜΟΝΟ ΠΡΟΒΟΛΗ στον κεντρικό φάκελο και ΕΠΕΞΕΡΓΑΣΙΑ στο symvaseis-data.json και SharedDocuments. Μην δώσεις επεξεργασία στο paralaves-data.json, στα Excel παραλαβών ή στο αρχείο ρόλου. Αν αντικαθιστάς υπεύθυνο, αφαίρεσε τα παλιά δικαιώματα επεξεργασίας στο OneDrive.'))return;
+ if(!email&&old&&!confirm('Κατάργηση ρόλου; Αφαίρεσε επίσης την πρόσβαση επεξεργασίας του παλιού υπευθύνου στο OneDrive.'))return;
+ if(email){const root=await docRoot();await docChild(root,SHARED_DOCS,true);}
+ await writeJsonFile(INDEX_EDITOR_FILE,{version:1,email,updatedAt:new Date().toISOString()});
+ await refreshIndexEditorRole();render();alert(email?'Ορίστηκε ο '+email+'. Ολοκλήρωσε τα δικαιώματα στο OneDrive και ζήτησέ του ανανέωση της σελίδας.':'Ο ρόλος καταργήθηκε στην εφαρμογή. Αφαίρεσε και τα δικαιώματα επεξεργασίας στο OneDrive.');
+ }catch(e){alert('Δεν αποθηκεύτηκαν τα δικαιώματα: '+e.message);}
 }
 const SHARED_DOCS='SharedDocuments';
 function sharedRecordKey(record){return String(record.id).replace(/[^a-zA-Z0-9_-]/g,'_');}
@@ -992,7 +1039,10 @@ function statusFor(r){
 
 async function getAccount(){let a=msalInstance.getActiveAccount();if(!a){const xs=msalInstance.getAllAccounts();if(xs.length){a=xs[0];msalInstance.setActiveAccount(a)}}return a}
 async function getToken(){const a=await getAccount();if(!a)throw new Error("Πρέπει πρώτα να συνδεθείτε με Microsoft.");try{return (await msalInstance.acquireTokenSilent({scopes:["User.Read","Files.ReadWrite","Files.Read.All"],account:a})).accessToken}catch{throw Error("Η σύνδεση Microsoft χρειάζεται ανανέωση. Πάτησε Σύνδεση Microsoft.")}}
-async function graph(url,opt={}){if(!workspaceAdmin&&!/^(GET|HEAD)$/i.test(opt.method||"GET"))throw Error("Μόνο ο διαχειριστής τροποποιεί τη βάση. Για έγγραφα χρησιμοποίησε το κουμπί ΑΡΧΕΙΑ.");url=routeWorkspace(url);const tok=await getToken();opt.headers=opt.headers||{};opt.headers.Authorization="Bearer "+tok;return fetch(url,{cache:"no-store",...opt})}
+async function graph(url,opt={}){if(!workspaceAdmin&&!/^(GET|HEAD)$/i.test(opt.method||"GET")){
+ const dataURL=GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+DATA_FILE)+':/content';
+ if(!indexEditor||String(opt.method).toUpperCase()!=='PUT'||!(url===dataURL||url.startsWith(dataURL+'?')))throw Error("Δεν επιτρέπεται η τροποποίηση αυτού του αρχείου.");
+ }url=routeWorkspace(url);const tok=await getToken();opt.headers=opt.headers||{};opt.headers.Authorization="Bearer "+tok;return fetch(url,{cache:"no-store",...opt})}
 async function signIn(){try{const r=await msalInstance.loginPopup(loginRequest);msalInstance.setActiveAccount(r.account);setStatus("Συνδεθήκατε ως "+r.account.username,"ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}catch(e){setStatus("Σφάλμα σύνδεσης:\n"+e.message,"error")}}
 // Διαβάζουμε την πραγματική χωρητικότητα του συνδεδεμένου OneDrive μέσω Microsoft Graph.
 // Τα bytes δεν αποθηκεύονται ούτε δημοσιεύονται στο public-data.json.
@@ -1034,7 +1084,7 @@ async function loadOneDriveQuota(){
   }finally{btn.disabled=false}
 }
 
-async function signOut(){resetSearchFiles();const a=await getAccount();if(a)await msalInstance.logoutPopup({account:a,postLogoutRedirectUri:REDIRECT_URI})}
+async function signOut(){workspaceAdmin=false;indexEditor=false;editorEmail="";updateIndexRoleUI();resetSearchFiles();const a=await getAccount();if(a)await msalInstance.logoutPopup({account:a,postLogoutRedirectUri:REDIRECT_URI})}
 
 async function ensureRootFolder(){
  if(await verifyWorkspace())return;
@@ -1118,6 +1168,7 @@ function mergeIndexChanges(base,local,remote){
 }
 
 async function migrateExcelReferences(){
+ if(!workspaceAdmin)return;
  if(syncBusy||syncBase===null){alert('Συνδέσου και περίμενε να ολοκληρωθεί η φόρτωση.');return;}
  if(!confirm('Να αποθηκευτούν τα ID των υπαρχόντων Excel; Εκτέλεσε πριν από τη μετακίνηση αρχείων.'))return;
  try{
@@ -1142,7 +1193,7 @@ async function loadData(){
   populateYears();render();queueSearchFiles();setStatus("Τα δεδομένα φορτώθηκαν από το OneDrive.","ok");
 }
 async function saveData(){
-  if(!workspaceAdmin)throw Error("Μόνο ο διαχειριστής τροποποιεί τη βάση συμβάσεων.");
+  if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error("Δεν έχεις δικαίωμα επεξεργασίας της βάσης μελετών και συμβάσεων.");}
   if(syncBusy)throw Error("Υπάρχει ήδη αποθήκευση σε εξέλιξη.");
   if(syncBase===null)throw Error("Συνδεθείτε και φορτώστε πρώτα τις συμβάσεις.");
   syncBusy=true;syncGeneration++;
@@ -1172,6 +1223,7 @@ async function syncVisibleContracts(){
   if(bulkDocsBusy||syncBase===null||syncBusy||refreshBusy||publicSyncBusy||document.hidden||document.querySelector('dialog[open]')||!sameSync(records,syncBase))return;
   refreshBusy=true;const generation=syncGeneration;
   try{
+    if(!workspaceAdmin&&await refreshIndexEditorRole())render();
     const snap=await readIndexSnapshot(true);
     if(!snap.data&&syncBase.length)return;
     if(generation!==syncGeneration||syncBusy||publicSyncBusy||document.querySelector('dialog[open]')||!sameSync(records,syncBase))return;
@@ -1243,6 +1295,7 @@ function renderOnlineFiles(r){
 
 // Διαγραφή από τη λίστα και προαιρετικά και από το πραγματικό αρχείο OneDrive.
 async function removeStoredFile(button){
+  if(!workspaceAdmin)return;
   const record=records.find(r=>String(r.id)===button.dataset.recordId);
   const type=button.dataset.fileType;
   const index=Number(button.dataset.fileIndex);
@@ -1500,7 +1553,7 @@ function drawContractDocuments(){
   const files=documents.filter(f=>f.category===key);
   const lis=files.length?files.map(f=>{
    const url=safeDocUrl(f.webUrl||'');
-   return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">📄 ${esc(f.name||'ΑΡΧΕΙΟ')}</a>`:`<span>📄 ${esc(f.name||'ΑΡΧΕΙΟ')} (χωρίς σύνδεσμο)</span>`}${workspaceAdmin?` <button type="button" class="btn-red" style="padding:3px 6px;font-size:11px" onclick="deleteDocumentAt(${documents.indexOf(f)})">Διαγραφή</button>`:""}</li>`;
+   return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">📄 ${esc(f.name||'ΑΡΧΕΙΟ')}</a>`:`<span>📄 ${esc(f.name||'ΑΡΧΕΙΟ')} (χωρίς σύνδεσμο)</span>`}${canEditIndex()?` <button type="button" class="btn-red" style="padding:3px 6px;font-size:11px" onclick="deleteDocumentAt(${documents.indexOf(f)})">Διαγραφή</button>`:""}</li>`;
   }).join(''):'<li style="color:#64748b">Δεν υπάρχουν αρχεία</li>';
   return `<section class="docs-folder"><h3>📂 ${label} (${files.length})</h3><ul>${lis}</ul></section>`;
  }).join('');
@@ -1539,7 +1592,7 @@ let sharedDisplayed=[];
 let displayedDocs=[];
 async function docRequest(url,opt={}){
  const method=(opt.method||"GET").toUpperCase();
- if(!workspaceAdmin && (!workspace() || !["GET","HEAD","POST","PUT"].includes(method)))throw Error("Δεν επιτρέπεται η ενέργεια σε συνεργάτη.");
+ if(!canEditIndex() && (!workspace() || !["GET","HEAD","POST","PUT"].includes(method)))throw Error("Δεν επιτρέπεται η ενέργεια σε συνεργάτη.");
  const tok=await getToken();
  const r=await fetch(url,{...opt,cache:'no-store',headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});
  if(!r.ok){let detail='';try{detail=(await r.json()).error?.message||'';}catch{}throw Object.assign(Error('OneDrive HTTP '+r.status+' — '+detail),{status:r.status});}
@@ -1569,7 +1622,7 @@ async function docRecordRoot(record,create=false){
  if(!matches.length){if(!create)return null;const url=await docChild(shared,name,true);actualDocFolderNames.set(record.id,name);return url;}
  const f=matches[0],url=driveItemURL(f.parentReference.driveId,f.id);
  actualDocFolderNames.set(record.id,f.name);
- if(create&&workspaceAdmin&&f.name!==name){
+ if(create&&canEditIndex()&&f.name!==name){
   try{const renamed=await (await docRequest(url,{method:'PATCH',headers:{'Content-Type':'application/json',...(f.eTag?{'If-Match':f.eTag}:{})},body:JSON.stringify({name})})).json();actualDocFolderNames.set(record.id,renamed.name||name);}
   catch(e){console.warn('Η μετονομασία δεν ολοκληρώθηκε, διατηρείται ο υπάρχων φάκελος:',e.message);}
  }
@@ -1645,20 +1698,24 @@ async function uploadContractDocuments(){
  msg.textContent='Σύνδεση με SharedDocuments…';const base=await docRecordRoot(r,true);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[category]||'ΛΟΙΠΑ'),true);
  for(const f of files){msg.textContent='Μεταφόρτωση: '+f.name;const name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+f.name.replace(/[\\/:*?"<>|]/g,'_');
  const m=await (await docRequest(folder+':/'+encodeURIComponent(name)+':/content?%40microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'Content-Type':f.type||'application/octet-stream','If-None-Match':'*'},body:f})).json();done++;
- if(workspaceAdmin&&category==='study'&&/\.docx$/i.test(f.name)){r.documentFiles=Array.isArray(r.documentFiles)?r.documentFiles:[];r.documentFiles.push({category,name:f.name,id:m.id,webUrl:m.webUrl});r.studyFileId=m.id;r.studyFileName=f.name;await saveData();}
+ if(canEditIndex()&&category==='study'&&/\.docx$/i.test(f.name)){r.documentFiles=Array.isArray(r.documentFiles)?r.documentFiles:[];r.documentFiles.push({category,name:f.name,id:m.id,webUrl:m.webUrl});r.studyFileId=m.id;r.studyFileName=f.name;await saveData();}
  }
  input.value='';const refreshed=await refreshSharedDocuments();if(refreshed)msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία στο SharedDocuments / '+actualDocFolderName(r)+' / '+sharedCategoryFolder(DOC_CATEGORIES[category])+'.';else msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία, αλλά '+msg.textContent;
  }catch(e){msg.textContent='ΣΦΑΛΜΑ: '+e.message+' (Αποθηκεύτηκαν '+done+' από '+files.length+').'+(e.status===403?' Ζήτησε από τον διαχειριστή δικαίωμα επεξεργασίας μόνο στον φάκελο SharedDocuments.':'');alert(msg.textContent);}
  finally{documentsBusy=false;document.getElementById('docsUploadButton').disabled=false;}
 }
 async function deleteDocumentAt(i){
- if(!workspaceAdmin||documentsBusy)return;const r=records.find(x=>x.id===documentsRecordId),f=displayedDocs[i];if(!r||!f)return;
+ if(!workspaceAdmin)await refreshIndexEditorRole();
+ if(!canEditIndex()||documentsBusy)return;const r=records.find(x=>x.id===documentsRecordId),f=displayedDocs[i];if(!r||!f)return;
  const msg=document.getElementById('docsMessage');
  if(!confirm('Διαγραφή εγγράφου «'+f.name+'»; Οι παραλαβές και η σύμβαση ως εγγραφή δεν αλλάζουν. '+(f.shared?'Το αρχείο θα διαγραφεί από το OneDrive.':'Ο παλιός σύνδεσμος θα αφαιρεθεί από την εφαρμογή, χωρίς διαγραφή του αρχείου στο OneDrive.')))return;
  documentsBusy=true;
  try{
  if(f.id&&(r.studyFileId===f.id||records.some(x=>x.excelFileId===f.id||x.excelRef?.id===f.id)))throw Error('Το αρχείο χρησιμοποιείται ως πηγή δεδομένων. Δεν επιτρέπεται διαγραφή.');
- if(f.shared){const base=await docRecordRoot(r);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[f.category]));const files=await docChildren(folder);if(!files.some(x=>x.file&&x.id===f.id))throw Error('Το αρχείο δεν βρίσκεται πλέον στον φάκελο της σύμβασης.');await docRequest(driveItemURL(f.driveId,f.id),{method:'DELETE'});}
+ if(f.shared){const base=await docRecordRoot(r);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[f.category]));const files=await docChildren(folder);if(!files.some(x=>x.file&&x.id===f.id))throw Error('Το αρχείο δεν βρίσκεται πλέον στον φάκελο της σύμβασης.');await docRequest(driveItemURL(f.driveId,f.id),{method:'DELETE'});
+ const linked=r.contractFileId===f.id||['assignmentFiles','invoiceFiles','documentFiles'].some(k=>Array.isArray(r[k])&&r[k].some(x=>x.id===f.id));
+ if(linked){if(r.contractFileId===f.id){delete r.contractFileId;delete r.contractFileName;delete r.contractFileUrl;}for(const k of ['assignmentFiles','invoiceFiles','documentFiles'])if(Array.isArray(r[k]))r[k]=r[k].filter(x=>x.id!==f.id);await saveData();render();}}
+
  else{const match=x=>f.id?x.id===f.id:x.webUrl===f.webUrl;const old=JSON.parse(JSON.stringify(r));if(f.category==='contract'&&r.contractFileUrl===f.webUrl){delete r.contractFileUrl;delete r.contractFileId;delete r.contractFileName;}for(const key of ['assignmentFiles','invoiceFiles','documentFiles'])if(Array.isArray(r[key]))r[key]=r[key].filter(x=>!match(x));try{await saveData();}catch(e){Object.keys(r).forEach(k=>delete r[k]);Object.assign(r,old);throw e;}render();}
  await refreshSharedDocuments();msg.textContent='Το έγγραφο αφαιρέθηκε.';
  }catch(e){msg.textContent='ΣΦΑΛΜΑ ΔΙΑΓΡΑΦΗΣ: '+e.message;alert(msg.textContent);}finally{documentsBusy=false;}
@@ -1682,7 +1739,7 @@ function switchWorkflowView(view){
   render();
 }
 const contractHeadHTML=document.querySelector('#contractsTable thead').innerHTML;
-const studyHeadHTML='<tr><th>ΕΝΕΡΓΕΙΕΣ</th><th>Α/Α<br>ΜΕΛΕΤΗΣ</th><th>ΤΜΗΜΑ</th><th>ΦΟΡΕΑΣ</th><th>ΤΙΤΛΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΤΡΟΠΟΣ<br>ΕΚΤΕΛΕΣΗΣ</th><th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΣΥΝΤΑΞΑΣ<br>ΜΕΛΕΤΗΣ</th><th>ΑΡΜΟΔΙΑ<br>Δ/ΝΣΗ</th><th>ΚΑΤΑΣΤΑΣΗ</th></tr>';
+const studyHeadHTML='<tr><th>ΕΝΕΡΓΕΙΕΣ</th><th>Α/Α<br>ΜΕΛΕΤΗΣ</th><th>ΤΜΗΜΑ</th><th>ΦΟΡΕΑΣ</th><th>ΤΙΤΛΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΤΡΟΠΟΣ<br>ΑΝΑΘΕΣΗΣ</th><th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΣΥΝΤΑΞΑΣ<br>ΜΕΛΕΤΗΣ</th><th>ΑΡΜΟΔΙΑ<br>Δ/ΝΣΗ</th><th>ΚΑΤΑΣΤΑΣΗ</th></tr>';
 let lastRenderedView='';
 function renderWorkflowChrome(){
   const studies=workflowView==='studies';
@@ -1872,7 +1929,7 @@ function render(){
       </div></td>
       <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
       <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td>${esc(toUpperText(r.responsibleDirectorate||""))}</td><td><span class="badge ${hasContract?'active':'no-contract'}">${hasContract?'ΕΧΕΙ ΣΥΜΒΑΣΗ':'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
-      const edit=tr.querySelector('[data-edit-study]');edit.hidden=!workspaceAdmin;edit.addEventListener('click',()=>editRecord(r.id,'study'));
+      const edit=tr.querySelector('[data-edit-study]');edit.hidden=!canEditIndex();edit.addEventListener('click',()=>editRecord(r.id,'study'));
       tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
       tr.querySelector('[data-promote-study]')?.addEventListener('click',()=>registerContractFromStudy(r.id));
       tr.querySelector('[data-view-contract]')?.addEventListener('click',()=>{switchWorkflowView('contracts');document.getElementById('yearFilter').value=String(r.year);document.querySelectorAll('.deptCheck').forEach(el=>el.checked=true);render();});
@@ -1901,23 +1958,27 @@ const contractFormFields=['fContractor','fContractBudget','fOptionAmount','fExpi
 function showRecordFormError(message=''){
  const el=field('recordFormError');el.textContent=message;el.classList.toggle('hidden',!message);
 }
+function setExecutionSelection(value=''){
+ const select=field('fExecution');select.querySelectorAll('option[data-legacy]').forEach(x=>x.remove());
+ const v=String(value||'');if(v&&![...select.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v+' (ΠΑΛΑΙΑ ΚΑΤΑΧΩΡΙΣΗ)';o.dataset.legacy='1';select.appendChild(o);}select.value=v;
+}
 function configureRecordForm(mode,existing){
  recordFormMode=mode;const study=mode==='study';
  for(const name of contractFormFields){const input=field(name);input.closest('label').classList.toggle('hidden',study);input.disabled=study;}
- setExcelFieldsVisible(!study && (!!existing||mode==='promote'));
- field('fExcelPath').disabled=study;field('fExcelSheet').disabled=study;
+ setExcelFieldsVisible(workspaceAdmin&&!study && (!!existing||mode==='promote'));
+ field('fExcelPath').disabled=study||!workspaceAdmin;field('fExcelSheet').disabled=study||!workspaceAdmin;
  field('fContractor').required=!study&&(mode==='promote'||!existing);
  field('fContractBudget').required=!study&&(mode==='promote'||!existing);
  showRecordFormError();
 }
 function recordEditorReady(){
- if(!workspaceAdmin)return false;
+ if(!canEditIndex())return false;
  if(syncBase===null||syncBusy||recordFormBusy){alert('Συνδέσου στη Microsoft και ολοκλήρωσε την τρέχουσα αποθήκευση.');return false;}
  return true;
 }
 function openNewRecord(){
  if(!recordEditorReady())return;
- currentEditingId=null;field('recordForm').reset();
+ currentEditingId=null;field('recordForm').reset();setExecutionSelection();
  const mode=workflowView==='studies'?'study':'contract';configureRecordForm(mode,false);
  field('dialogTitle').textContent=mode==='study'?'Νέα μελέτη':'Νέα σύμβαση';
  field('fYear').value=field('yearFilter').value||new Date().getFullYear();field('fVat').value='24';field('fDepartment').value='';field('fExcelSheet').value='ΣΥΜΒΑΣΗ';
@@ -1931,7 +1992,7 @@ function editRecord(x,mode='contract'){
  currentEditingId=x;field('recordForm').reset();configureRecordForm(mode,true);
  field('dialogTitle').textContent=mode==='study'?'Επεξεργασία μελέτης':mode==='promote'?'Καταχώριση σύμβασης από μελέτη':'Επεξεργασία σύμβασης';
  const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:r.studyNo||'',fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
- Object.entries(vals).forEach(([k,v])=>field(k).value=v);
+ Object.entries(vals).forEach(([k,v])=>{if(k==='fExecution')setExecutionSelection(v);else field(k).value=v;});
  // No deletion from the promotion form or from the study view of an existing contract.
  field('deleteBtn').classList.toggle('hidden',mode==='promote'||(mode==='study'&&hasRegisteredContract(r)));
  field('recordDialog').showModal();
@@ -1940,7 +2001,7 @@ function registerContractFromStudy(x){editRecord(x,'promote');}
 function closeDialog(){if(!recordFormBusy)field('recordDialog').close();}
 field('recordDialog').addEventListener('cancel',e=>{if(recordFormBusy)e.preventDefault();});
 field('recordForm').addEventListener('submit',async e=>{
- e.preventDefault();if(!workspaceAdmin||syncBusy||recordFormBusy||syncBase===null)return;
+ e.preventDefault();if(!canEditIndex()||syncBusy||recordFormBusy||syncBase===null)return;
  showRecordFormError();recordFormBusy=true;
  const submit=field('recordForm').querySelector('button[type="submit"]');submit.disabled=true;
  const existingId=currentEditingId, mode=recordFormMode;
@@ -1963,8 +2024,8 @@ field('recordForm').addEventListener('submit',async e=>{
      r.optionAmount=Math.round(optionValue*100)/100;r.expiry=field('fExpiry').value;r.extensionExpiry=field('fExtensionExpiry').value;
      r.vat=Number(field('fVat').value||24);
      if(!Number.isFinite(r.vat)||r.vat<0)throw Error('Μη έγκυρος ΦΠΑ.');
-     if(old){const path=field('fExcelPath').value.trim();if((r.excelPath||'')!==path){const ref=path?await excelRefFromPath(path):null;r.excelPath=path;if(ref)r.excelRef=ref;else delete r.excelRef;}r.excelSheet=text('fExcelSheet')||'ΣΥΜΒΑΣΗ';}
-     else{r.excelPath='';r.excelSheet='ΣΥΜΒΑΣΗ';}
+     if(old&&workspaceAdmin){const path=field('fExcelPath').value.trim();if((r.excelPath||'')!==path){const ref=path?await excelRefFromPath(path):null;r.excelPath=path;if(ref)r.excelRef=ref;else delete r.excelRef;}r.excelSheet=text('fExcelSheet')||'ΣΥΜΒΑΣΗ';}
+     else if(!old){r.excelPath='';r.excelSheet='ΣΥΜΒΑΣΗ';}
      if(mode==='promote'&&!r.balanceUpdatedAt){delete r.balanceWithVat;delete r.balanceNet;delete r.paralavesIncludesOption;delete r.paralavesOptionGross;}
      const file=field('fContractFile').files[0];if(file){const uploadedContract=await uploadContractFile(r,file);r.contractFileUrl=uploadedContract.webUrl;r.contractFileId=uploadedContract.id;r.contractFileName=toUpperText(uploadedContract.name||file.name);}
    }
@@ -1981,13 +2042,19 @@ field('recordForm').addEventListener('submit',async e=>{
  finally{recordFormBusy=false;submit.disabled=false;}
 });
 async function uploadContractFile(r,file){
+  if(!workspaceAdmin){
+   await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις δικαίωμα ανεβάσματος σύμβασης.');
+   const base=await docRecordRoot(r,true),folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES.contract),true);
+   const name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+file.name.replace(/[\\/:*?"<>|]/g,'_');
+   const m=await (await docRequest(folder+':/'+encodeURIComponent(name)+':/content?%40microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream','If-None-Match':'*'},body:file})).json();return {...m,name:file.name};
+  }
   await ensureSubFolder("Files");const safe=(r.studyNo||r.id).replace(/[\\/:*?"<>|]/g,"_")+" - "+file.name;
   const p=encPath(APP_FOLDER+"/Files/"+safe);const resp=await graph("https://graph.microsoft.com/v1.0/me/drive/root:/"+p+":/content",{method:"PUT",headers:{"Content-Type":file.type||"application/octet-stream"},body:file});
   if(!resp.ok)throw new Error(await resp.text());return resp.json()
 }
 async function deleteCurrentRecord(){
-  if(!workspaceAdmin||syncBusy||recordFormBusy||!currentEditingId||recordFormMode==='promote')return;const r=records.find(x=>x.id===currentEditingId);if(recordFormMode==='study'&&hasRegisteredContract(r))return;if(!confirm(`Να διαγραφεί η εγγραφή "${r?.title||""}";`))return;
-  try{records=records.filter(x=>x.id!==currentEditingId);await saveData();closeDialog();populateYears();render();setStatus("Η εγγραφή διαγράφηκε από το OneDrive.","ok")}catch(e){closeDialog();setStatus("Δεν έγινε διαγραφή: "+e.message,"error")}
+  if(!canEditIndex()||syncBusy||recordFormBusy||!currentEditingId||recordFormMode==='promote')return;const r=records.find(x=>x.id===currentEditingId);if(recordFormMode==='study'&&hasRegisteredContract(r))return;if(!confirm(`Να διαγραφεί η εγγραφή "${r?.title||""}";`))return;
+  try{if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις πλέον δικαίωμα διαγραφής.');const p=await readJsonFile(PAR_FILE);if(!Array.isArray(p?.contracts))throw Error('Δεν επιβεβαιώθηκε η κατάσταση των παραλαβών.');if(p.contracts.some(l=>l.contractId===r.id&&(l.items?.length||l.receipts?.length)))throw Error('Η σύμβαση έχει υλικά ή παραλαβές. Μόνο ο ιδιοκτήτης μπορεί να τη διαγράψει.');}records=records.filter(x=>x.id!==currentEditingId);await saveData();closeDialog();populateYears();render();setStatus("Η εγγραφή διαγράφηκε από το OneDrive.","ok")}catch(e){closeDialog();setStatus("Δεν έγινε διαγραφή: "+e.message,"error")}
 }
 
 function toUpperText(v){
