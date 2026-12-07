@@ -667,7 +667,6 @@ body.collaborator .study-promote{display:none!important}
     <button id="studiesTab" type="button" aria-pressed="false" onclick="switchWorkflowView('studies')">ΜΕΛΕΤΕΣ</button>
     <button id="contractsTab" type="button" aria-pressed="true" onclick="switchWorkflowView('contracts')">ΣΥΜΒΑΣΕΙΣ</button>
   </div>
-  <label id="includeContractedLabel" class="dept-filter study-include hidden"><input id="includeContracted" type="checkbox" onchange="render()"> ΚΑΙ ΜΕΛΕΤΕΣ ΜΕ ΣΥΜΒΑΣΗ</label>
   <select id="yearFilter" onchange="showYearContracts()"></select>
   <button id="activeContractsBtn" class="btn-blue" type="button" aria-pressed="false" onclick="toggleActiveContracts()">ΟΛΕΣ ΟΙ ΕΝΕΡΓΕΣ ΣΥΜΒΑΣΕΙΣ</button>
 
@@ -1700,7 +1699,7 @@ async function uploadContractDocuments(){
  msg.textContent='Σύνδεση με SharedDocuments…';const base=await docRecordRoot(r,true);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[category]||'ΛΟΙΠΑ'),true);
  for(const f of files){msg.textContent='Μεταφόρτωση: '+f.name;const name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+f.name.replace(/[\\/:*?"<>|]/g,'_');
  const m=await (await docRequest(folder+':/'+encodeURIComponent(name)+':/content?%40microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'Content-Type':f.type||'application/octet-stream','If-None-Match':'*'},body:f})).json();done++;
- if(category==='contract'){noteContractFilePresence(r.id,true);if(workflowView==='studies')document.getElementById('includeContracted').checked=true;render();}
+ if(category==='contract'){noteContractFilePresence(r.id,true);render();}
  if(canEditIndex()&&category==='study'&&/\.docx$/i.test(f.name)){r.documentFiles=Array.isArray(r.documentFiles)?r.documentFiles:[];r.documentFiles.push({category,name:f.name,id:m.id,webUrl:m.webUrl});r.studyFileId=m.id;r.studyFileName=f.name;await saveData();}
  }
  input.value='';const refreshed=await refreshSharedDocuments();if(refreshed)msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία στο SharedDocuments / '+actualDocFolderName(r)+' / '+sharedCategoryFolder(DOC_CATEGORIES[category])+'.'+(category==='contract'?' Η εγγραφή εμφανίζεται πλέον και στις ΣΥΜΒΑΣΕΙΣ.':'');else msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία, αλλά '+msg.textContent;
@@ -1777,8 +1776,8 @@ async function scanContractFilePresence(force=false){
  catch(e){if(valid()){contractPresenceChecked=Date.now();contractPresenceStatus('Δεν ολοκληρώθηκε ο έλεγχος αρχείων σύμβασης.',true);console.warn(e);}}
  finally{if(valid()){contractPresenceJob=null;render();}}
 }
-function recordsForWorkflow(all,view,includeContracted=false){
-  return all.filter(r=>view==='studies'?(includeContracted||!hasRegisteredContract(r)):hasRegisteredContract(r));
+function recordsForWorkflow(all,view){
+  return view==='studies'?all.slice():all.filter(hasRegisteredContract);
 }
 function switchWorkflowView(view){
   if(view!=='studies'&&view!=='contracts')return;
@@ -1796,7 +1795,6 @@ function renderWorkflowChrome(){
   document.getElementById('studiesTab').setAttribute('aria-pressed',String(studies));
   document.getElementById('contractsTab').setAttribute('aria-pressed',String(!studies));
   for(const key of ['activeContractsBtn','refreshBalancesBtn','openReceiptsBtn','contractBudgetCardWrap','balanceCardWrap'])document.getElementById(key).classList.toggle('hidden',studies);
-  document.getElementById('includeContractedLabel').classList.toggle('hidden',!studies);
   document.getElementById('newWorkflowRecord').textContent=studies?'+ Νέα μελέτη':'+ Νέα σύμβαση';
   document.getElementById('contractSearchInput').placeholder=studies?'Μελέτες / ονόματα αρχείων':'Συμβάσεις / ονόματα αρχείων';
   document.getElementById('contractSearchInput').setAttribute('aria-label',studies?'Αναζήτηση μελετών όλων των ετών':'Αναζήτηση συμβάσεων όλων των ετών');
@@ -1939,7 +1937,7 @@ function render(){
   showSearchScanStatus(q);
   if(q)document.getElementById("countLabel").textContent="Αποτελέσματα όλων των ετών και τμημάτων";
   const depts=selectedDepartments();
-  const eligible=recordsForWorkflow(records,workflowView,document.getElementById('includeContracted').checked);
+  const eligible=recordsForWorkflow(records,workflowView);
   let list=eligible.filter(r=>(activeContractsOnly ? isActiveContract(r) : Number(r.year)===year) && (depts.includes(toUpperText(r.department||""))||(!r.department&&depts.length===3)));
   if(q)list=eligible.filter(r=>searchAllFields(r,q));
   else if(contractSearchMode)list=eligible.slice();
@@ -2083,7 +2081,6 @@ field('recordForm').addEventListener('submit',async e=>{
    await saveData();
    populateYears();field('yearFilter').value=String(r.year);
    const nextView=mode==='study'?'studies':'contracts';workflowView=nextView;activeContractsOnly=false;closeContractSearch();field('searchInput').value='';
-   if(mode==='study'&&hasRegisteredContract(r))field('includeContracted').checked=true;
    document.querySelectorAll('.deptCheck').forEach(el=>{if(el.value===r.department)el.checked=true;});
    field('recordDialog').close();resetSearchFiles();render();
    setStatus(mode==='promote'?'Η σύμβαση καταχωρίστηκε. Η μελέτη και τα έγγραφά της διατηρήθηκαν στο ίδιο αρχείο.':mode==='study'?'Η μελέτη αποθηκεύτηκε στο OneDrive. Χρησιμοποίησε το κουμπί ΑΡΧΕΙΑ για να ανεβάσεις έγγραφα.':'Η σύμβαση αποθηκεύτηκε στο OneDrive.','ok');
