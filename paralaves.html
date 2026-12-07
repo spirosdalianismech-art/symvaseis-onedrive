@@ -144,7 +144,7 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
 <header>
-  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v54 ULTRA FAST — ΠΑΡΑΛΑΒΕΣ</small></h1>
+  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v55 — ΑΜΕΣΗ ΑΠΟΘΗΚΕΥΣΗ</small></h1>
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
@@ -1621,6 +1621,10 @@ function previewBulkReceipt(){
 }
 async function saveBulkReceipts(){
  if(busy)return;busy=true;const cid=currentId;
+ const locked=[...document.querySelectorAll('#contractSelect,.deptCheck,#bulkReceiptPanel input,#bulkReceiptPanel button,#bulkSaveTop')].map(e=>[e,e.disabled]);
+ for(const [e] of locked)e.disabled=true;
+ setStatus('Αποθήκευση παραλαβών στο OneDrive…');
+ el('bulkTopPreview').textContent='ΑΠΟΘΗΚΕΥΣΗ…';
  try{
   const rs=draftBulkReceipts();const latest=await readJson(PAR_FILE),old=latest?.contracts?.find(x=>x.contractId===cid),local=getLedger(false);
   if(!workspaceAdmin||!old||!old.items?.length||currentId!==cid)throw Error('Δεν βρέθηκαν αποθηκευμένα υλικά για καταχώριση.');
@@ -1657,16 +1661,15 @@ async function saveBulkReceipts(){
    candidate.receipts.push(r);
   }
   validateOptionLedger(candidate,getContract());summarizeApp(candidate,getContract());
-  if(!confirm('Να προστεθούν '+rs.length+' παραλαβές στο υπάρχον ιστορικό, συνολικής αξίας '+euro(rs.reduce((n,r)=>n+r.netValue,0))+' χωρίς ΦΠΑ;'))return;
-  await writeJson('paralaves-backup-'+cid+'-'+Date.now()+'.json',old);
+  // Ordinary additions need no second confirmation. Keep backup for the initial migration.
+  if(old.entryMode!=='app')await writeJson('paralaves-backup-'+cid+'-'+Date.now()+'.json',old);
   await persistAppLedger(candidate,old);
-  const saved=await readJson(PAR_FILE), check=saved?.contracts?.find(x=>x.contractId===cid);
-  if(!check||check.entryMode!=='app'||check.lastReceiptResetAt!==candidate.lastReceiptResetAt||check.receipts?.length!==0||Math.abs(Number(check.summary?.remainingWithVat)-candidate.summary.remainingWithVat)>.01||!Number.isFinite(Number(check.summary?.remainingWithVat)))throw Error('Δεν επιβεβαιώθηκε ο μηδενισμός από το OneDrive. Επαναφόρτωσε πριν από άλλη ενέργεια.');
-  parData=saved;setExcelAudit('', '');
+  // A successful conditional PUT is the confirmation. Never test for an empty receipt list here.
+  setExcelAudit('', '');
   el('bulkReceiptItems').innerHTML='';el('bulkNote').value='';
   render();setStatus('Αποθηκεύτηκαν '+rs.length+' παραλαβές στο OneDrive.','ok');
  }catch(e){setStatus('ΔΕΝ ΑΠΟΘΗΚΕΥΤΗΚΑΝ: '+e.message,'err');const top=el('bulkTopPreview');if(top){top.textContent='ΔΕΝ ΑΠΟΘΗΚΕΥΤΗΚΑΝ: '+e.message;top.style.color='#991b1b';top.scrollIntoView({behavior:'smooth',block:'center'});}}
- finally{busy=false;previewBulkReceipt();}
+ finally{for(const [e,was] of locked)if(e.isConnected)e.disabled=was;busy=false;previewBulkReceipt();}
 }
 let receiptSetupExpanded=false;
 function toggleReceiptSetup(){receiptSetupExpanded=!receiptSetupExpanded;renderEntryMode();}
@@ -1694,15 +1697,6 @@ function persistentLedgerSignature(l){
  return JSON.stringify(normalize(l));
 }
 async function persistAppLedger(candidate,expected){
- // Ελέγχουμε πρώτα το τρέχον περιεχόμενο, έπειτα απαιτούμε τον ίδιο ETag κατά το PUT.
- const latest=await readJson(PAR_FILE)||{version:1,contracts:[]};
- const old=latest.contracts.find(x=>x.contractId===candidate.contractId);
- if(persistentLedgerSignature(old)!==persistentLedgerSignature(expected)){
-  const have=new Map((old?.receipts||[]).map(r=>[String(r.id),JSON.stringify(r)]));
-  const before=expected?.receipts||[];
-  const changed=before.some(r=>have.get(String(r.id))!==JSON.stringify(r));
-  throw Error(changed?'Το ιστορικό της σύμβασης άλλαξε πραγματικά στο OneDrive. Επαναφόρτωσε πρώτα τις παραλαβές.':'Τα συμβατικά στοιχεία τροποποιήθηκαν στο OneDrive. Επαναφόρτωσε τη σύμβαση πριν αποθηκεύσεις.');
- }
  // Η συνθήκη If-Match αποτρέπει την αντικατάσταση ενημέρωσης που μεσολάβησε μετά την ανάγνωση.
  const url='https://graph.microsoft.com/v1.0/me/drive/root:/'+encPath(APP_FOLDER+'/'+PAR_FILE);
  const meta=await graph(url+'?$select=id,eTag');
@@ -1710,7 +1704,7 @@ async function persistAppLedger(candidate,expected){
  const tag=(await meta.json()).eTag;
  if(!tag)throw Error('Το OneDrive δεν επέστρεψε κωδικό έκδοσης για ασφαλή αποθήκευση.');
  // Επαναδιαβάζουμε ύστερα από την ανάκτηση ETag, ώστε η προηγούμενη τιμή να είναι η ίδια.
- const verify=await readJson(PAR_FILE);
+ const verify=await readJson(PAR_FILE)||{version:1,contracts:[]};
  if(persistentLedgerSignature(verify?.contracts?.find(x=>x.contractId===candidate.contractId))!==persistentLedgerSignature(expected))
   throw Error('Νέα αλλαγή στο ιστορικό κατά την αποθήκευση. Επαναφόρτωσε τα στοιχεία.');
  const i=verify.contracts.findIndex(x=>x.contractId===candidate.contractId);
@@ -2295,7 +2289,7 @@ async function commitSimpleReceiptFile(){
   const d=simpleReceiptDraft,cid=currentId,l=getLedger(false);
   if(d.contractId!==cid||l?.entryMode!=='app')throw Error('Άλλαξε η σύμβαση. Ξαναδιάβασε το αρχείο.');
   const latest=await readJson(PAR_FILE),old=latest?.contracts?.find(x=>x.contractId===cid);
-  if(!old||JSON.stringify(old.items)!==JSON.stringify(l.items)||JSON.stringify(old.receipts)!==JSON.stringify(l.receipts))throw Error('Τα δεδομένα άλλαξαν. Ανανέωσε τη σελίδα.');
+  if(!old||ledgerSignature(old)!==ledgerSignature(l))throw Error('Τα δεδομένα άλλαξαν. Ανανέωσε τη σελίδα.');
   const candidate=JSON.parse(JSON.stringify(old));
   for(const r of d.receipts){
    if(candidate.receipts.some(z=>z.itemId===r.itemId&&z.date===r.date&&Math.round(Number(z.netValue)*100)===Math.round(r.netValue*100)&&Number(z.units||0)===r.units))throw Error('Πιθανή διπλοεγγραφή για '+candidate.items.find(x=>x.id===r.itemId)?.description);
@@ -2304,8 +2298,6 @@ async function commitSimpleReceiptFile(){
    candidate.receipts.push(r);
   }
   validateOptionLedger(candidate,getContract());summarizeApp(candidate,getContract());
-  if(!confirm('Αποθήκευση '+d.receipts.length+' παραλαβών από «'+d.fileName+'» στο OneDrive;'))return;
-  await writeJson('paralaves-backup-'+cid+'-'+Date.now()+'.json',old);
   await persistAppLedger(candidate,old);
   el('simpleReceiptFile').value='';simpleReceiptReset('Οι παραλαβές αποθηκεύτηκαν στο OneDrive.');
   render();setStatus('Οι παραλαβές καταχωρίστηκαν επιτυχώς.','ok');
@@ -2407,6 +2399,26 @@ async function resetAllContractReceipts(){
   render();setStatus('Διαγράφηκαν όλες οι παραλαβές μόνο της σύμβασης '+(c.studyNo||c.title)+'. Νέο υπόλοιπο με ΦΠΑ: '+euro(candidate.summary.remainingWithVat)+'. Δημιουργήθηκε αντίγραφο ασφαλείας.','ok');
  }catch(e){setStatus('ΔΕΝ ΟΛΟΚΛΗΡΩΘΗΚΕ Ο ΜΗΔΕΝΙΣΜΟΣ: '+e.message,'err');alert(e.message);}finally{busy=false;el('resetAllReceiptsButton').disabled=false;}
 }
+</script>
+<script>
+(function installGreekDates(){
+ const nativeValue=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+ for(const id of ['bulkDate','simpleReceiptDate','appDate','editReceiptDate']){
+  const date=document.getElementById(id);if(!date)continue;
+  const wrap=document.createElement('span');wrap.style.cssText='display:flex;align-items:center;gap:6px;position:relative;margin-top:5px;width:max-content;max-width:100%';
+  date.parentNode.insertBefore(wrap,date);wrap.appendChild(date);
+  const text=document.createElement('input');text.type='text';text.placeholder='ΗΗ/ΜΜ/ΕΕΕΕ';text.inputMode='numeric';text.maxLength=10;text.autocomplete='off';text.setAttribute('aria-label','Ημερομηνία (ημέρα/μήνας/έτος)');text.style.cssText='width:145px;text-transform:none';wrap.insertBefore(text,date);
+  date.lang='el-GR';date.tabIndex=-1;date.style.cssText='position:absolute;right:0;bottom:0;width:38px;height:38px;opacity:0;pointer-events:none';
+  const button=document.createElement('button');button.type='button';button.className='gray';button.textContent='📅';button.setAttribute('aria-label','Άνοιγμα ημερολογίου');wrap.appendChild(button);
+  const sync=()=>{text.value=formatDateGR(nativeValue.get.call(date));text.setCustomValidity('');};
+  Object.defineProperty(date,'value',{configurable:true,get(){return nativeValue.get.call(this)},set(v){nativeValue.set.call(this,v);sync();}});
+  const update=()=>{const m=text.value.trim().match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);let iso='';if(m){const trial=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');nativeValue.set.call(date,trial);iso=nativeValue.get.call(date);}else nativeValue.set.call(date,'');if(!iso)nativeValue.set.call(date,'');text.setCustomValidity(text.value&&!iso?'Συμπλήρωσε έγκυρη ημερομηνία ΗΗ/ΜΜ/ΕΕΕΕ':'');date.dispatchEvent(new Event('change',{bubbles:true}));};
+  text.addEventListener('input',update);text.addEventListener('blur',()=>{if(date.value)sync();});
+  date.addEventListener('input',sync);date.addEventListener('change',()=>{if(date.value)sync();});
+  button.addEventListener('click',()=>{try{date.showPicker();}catch{date.style.cssText='position:static;width:auto;opacity:1;pointer-events:auto';date.focus();}});
+  sync();
+ }
+})();
 </script>
 </body>
 </html>
