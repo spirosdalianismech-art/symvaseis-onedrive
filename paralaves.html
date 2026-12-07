@@ -668,7 +668,7 @@ async function loadAll(){
    if(c){
      const o=document.createElement("option");
      o.value=c.id;
-     o.textContent=`${c.studyNo||""} — ${c.title||""} — ${c.department||"ΧΩΡΙΣ ΤΜΗΜΑ"}`;
+     o.textContent=`${c.studyNo||""} — ${c.title||""} — ${c.contractGroup||""} ${c.contractor||""} — ${c.department||"ΧΩΡΙΣ ΤΜΗΜΑ"}`;
      contractSelect.prepend(o);
    }
  }
@@ -733,7 +733,7 @@ function fillContractSelect(){
   const list=filteredContracts();
 
   s.innerHTML=list.map(c=>
-    `<option value="${c.id}">${esc(c.studyNo||"")} — ${esc(c.title||"")} — ${esc(c.department||"")}</option>`
+    `<option value="${c.id}">${esc(c.studyNo||"")} — ${esc(c.title||"")} — ${esc([c.contractGroup,c.contractor].filter(Boolean).join(" / "))} — ${esc(c.department||"")}</option>`
   ).join("");
 
   if(currentId && list.some(c=>c.id===currentId)){
@@ -812,7 +812,7 @@ function render(){
  el("resetAllReceiptsButton").classList.toggle("hidden",!workspaceAdmin||!c||!l);
  if(!c||!l){contractTitle.textContent="ΔΕΝ ΥΠΑΡΧΟΥΝ ΣΥΜΒΑΣΕΙΣ ΓΙΑ ΤΑ ΕΠΙΛΕΓΜΕΝΑ ΤΜΗΜΑΤΑ";contractMeta.textContent="ΕΠΙΛΕΞΕ ΕΝΑ Ή ΠΕΡΙΣΣΟΤΕΡΑ ΤΜΗΜΑΤΑ Ή ΔΗΜΙΟΥΡΓΗΣΕ ΕΓΓΡΑΦΗ ΣΤΟ ΠΡΟΓΡΑΜΜΑ ΣΥΜΒΑΣΕΩΝ.";itemsBody.innerHTML="";renderGroupBalances(null);renderDateHistoryMatrix();return}
  l.vat=Number(l.vat??c.vat??24);excelPath.value=l.excelPath||c.excelPath||"";excelSheet.value=l.excelSheet||c.excelSheet||"ΣΥΜΒΑΣΗ";
- contractTitle.textContent=toUpperText((c.studyNo?c.studyNo+" — ":"")+c.title);
+ contractTitle.textContent=toUpperText([c.studyNo,c.title,c.contractGroup,c.contractor].filter(Boolean).join(" — "));
  contractMeta.textContent=toUpperText(`ΤΜΗΜΑ: ${c.department||"—"} | ΑΝΑΔΟΧΟΣ: ${c.contractor||"—"} | ΦΠΑ: ${l.vat}% | EXCEL: ${excelPath.value||"ΔΕΝ ΕΧΕΙ ΔΗΛΩΘΕΙ"}`);
  const s=(l.entryMode==="app"?summarizeApp(l,c):recompute())||{};
  initialNet.textContent=euro(s.initialNet);remainingNet.textContent=euro(s.remainingNet);remainingVat.textContent=euro(s.remainingVat);remainingWithVat.textContent=euro(s.remainingWithVat);
@@ -1826,7 +1826,7 @@ function receiptExportRows(l,c){
  }
  // Legacy totals match recompute(): remaining amount is floored at zero.
  const totalRemaining=l.entryMode==='app'?remaining:Math.max(0,remaining);
- const summary=[['Στοιχείο','Τιμή'],['Α/Α μελέτης',c.studyNo||l.studyNo||''],['Τίτλος',c.title||l.title||''],['Ανάδοχος',c.contractor||''],['ΦΠΑ (%)',vat],['Αρχική σύμβαση χωρίς ΦΠΑ',money(baseInitial)],['Σύνολο με προαίρεση χωρίς ΦΠΑ',money(initial)],['Σύνολο παραλαβών χωρίς ΦΠΑ',money(initial-remaining)],['Υπόλοιπο χωρίς ΦΠΑ',money(totalRemaining)],['ΦΠΑ υπολοίπου',money(totalRemaining*vat/100)],['Υπόλοιπο με ΦΠΑ',money(totalRemaining*factor)],['Σημείωση','Κενή ποσότητα = δεν μπορεί να εξαχθεί με βεβαιότητα από χρηματική παραλαβή. Το ιστορικό περιλαμβάνει τις αποθηκευμένες αναλυτικές εγγραφές.']];
+ const summary=[['Στοιχείο','Τιμή'],['Α/Α μελέτης',c.studyNo||l.studyNo||''],['Τίτλος',c.title||l.title||''],['Ανάδοχος',c.contractor||''],['Ομάδα σύμβασης',c.contractGroup||''],['ΦΠΑ (%)',vat],['Αρχική σύμβαση χωρίς ΦΠΑ',money(baseInitial)],['Σύνολο με προαίρεση χωρίς ΦΠΑ',money(initial)],['Σύνολο παραλαβών χωρίς ΦΠΑ',money(initial-remaining)],['Υπόλοιπο χωρίς ΦΠΑ',money(totalRemaining)],['ΦΠΑ υπολοίπου',money(totalRemaining*vat/100)],['Υπόλοιπο με ΦΠΑ',money(totalRemaining*factor)],['Σημείωση','Κενή ποσότητα = δεν μπορεί να εξαχθεί με βεβαιότητα από χρηματική παραλαβή. Το ιστορικό περιλαμβάνει τις αποθηκευμένες αναλυτικές εγγραφές.']];
  return {rows,history,summary};
 }
 async function exportAppExcel(){
