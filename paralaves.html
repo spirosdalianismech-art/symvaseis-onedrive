@@ -144,7 +144,7 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
 <header>
-  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v57 — ΑΜΕΣΗ ΑΠΟΘΗΚΕΥΣΗ</small></h1>
+  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v58 — ΔΙΑΓΡΑΦΗ ΑΝΑ ΗΜΕΡΟΜΗΝΙΑ</small></h1>
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
@@ -780,7 +780,7 @@ function groupedReceiptHistory(items, receipts, head, body, foot){
   const dates=[...groups.keys()].sort((a,b)=>a===b?0:!a?1:!b?-1:a.localeCompare(b));
   dates.forEach((d,i)=>{
     const alt=i%2?" alt":"", rs=groups.get(d); let daily=0;
-    html+=`<tr class="day-heading${alt}"><td colspan="8">${esc(fmtDate(d))} — ${rs.length} ${rs.length===1?"ΠΑΡΑΛΑΒΗ":"ΠΑΡΑΛΑΒΕΣ"}${workspaceAdmin&&getLedger(false)?.entryMode==="app"?` <button type="button" class="red no-print delete-day-receipts" style="float:right;padding:6px 10px;font-size:12px" data-date="${esc(d)}" onclick="deleteReceiptDay(this.dataset.date)">🗑 ΔΙΑΓΡΑΦΗ ΟΛΗΣ ΤΗΣ ΠΑΡΑΛΑΒΗΣ ΗΜΕΡΑΣ</button>`:""}</td></tr>`;
+    html+=`<tr class="day-heading${alt}"><td colspan="8"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-start"><span>${esc(fmtDate(d))} — ${rs.length} ${rs.length===1?"ΠΑΡΑΛΑΒΗ":"ΠΑΡΑΛΑΒΕΣ"}</span>${workspaceAdmin?`<button type="button" class="red no-print delete-day-receipts" style="padding:8px 12px;font-size:13px;white-space:normal" data-date="${esc(d)}" onclick="deleteReceiptDay(this.dataset.date)">🗑 ΔΙΑΓΡΑΦΗ ΟΛΗΣ ΤΗΣ ΗΜΕΡΑΣ</button>`:""}</div></td></tr>`;
     rs.forEach((r,j)=>{
       const it=items.find(x=>x.id===r.itemId), val=Number(r.netValue||0), isUnits=r.mode==="units";
       daily+=val;
@@ -2203,7 +2203,8 @@ async function saveReceiptCorrection(){
 async function deleteReceiptDay(date){
  if(busy||!workspaceAdmin)return;
  const cid=currentId,local=getLedger(false),contract=getContract();
- if(!local||local.entryMode!=='app'||!contract)return;
+ if(!local||!contract)return;
+ if(local.entryMode!=='app'){alert('Η σύμβαση εμφανίζει παραλαβές από Excel. Για ασφαλή διαγραφή πρέπει πρώτα να ενεργοποιήσεις τις καταχωρίσεις στην εφαρμογή, με μεταφορά του ιστορικού από Excel. Δεν διαγράφηκαν δεδομένα.');return;}
  const matches=r=>String(r.date||'')===date;
  const rows=local.receipts.filter(matches);
  if(!rows.length)return;
