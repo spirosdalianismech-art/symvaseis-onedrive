@@ -680,6 +680,7 @@ body.collaborator .study-promote{display:none!important}
   <input id="searchInput" type="search" placeholder="Αναζήτηση παντού / αρχεία..." oninput="scheduleContractRender()">
   <button id="searchFilesRefresh" class="btn-gray hidden" type="button" onclick="scanSearchFiles(true)">↻ Ανανέωση αρχείων</button>
   <span id="searchFilesStatus" class="hidden" role="status" aria-live="polite" style="font-size:12px;max-width:320px"></span>
+  <span id="contractPresenceStatus" class="hidden" role="status" style="font-size:12px;color:#475569"></span><button id="contractPresenceRetry" class="btn-gray hidden" type="button" onclick="scanContractFilePresence(true)">↻ Έλεγχος αρχείων σύμβασης</button>
   <button id="refreshBalancesBtn" class="btn-green" onclick="refreshFromParalaves(true)">↻ Ανανέωση υπολοίπων</button>
   <button id="openReceiptsBtn" class="btn-purple" onclick="openParalaves()">Παραλαβές</button>
   <button id="newWorkflowRecord" class="btn-blue" onclick="openNewRecord()">+ Νέα σύμβαση</button>
@@ -1025,7 +1026,7 @@ function formatDateGR(value){
 }
 function statusFor(r){
   const hasContract=Number(r.contractBudget||0)>0;
-  if(!hasContract)return {text:"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",cls:"no-contract"};
+  if(!hasContract)return hasRegisteredContract(r)?{text:"ΕΚΚΡΕΜΕΙ ΣΥΜΠΛΗΡΩΣΗ",cls:"soon"}:{text:"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",cls:"no-contract"};
   const expiry=effectiveExpiry(r);
   const days=expiry?daysUntil(expiry):null;
   const balance=r.balanceWithVat;
@@ -1084,7 +1085,7 @@ async function loadOneDriveQuota(){
   }finally{btn.disabled=false}
 }
 
-async function signOut(){workspaceAdmin=false;indexEditor=false;editorEmail="";updateIndexRoleUI();resetSearchFiles();const a=await getAccount();if(a)await msalInstance.logoutPopup({account:a,postLogoutRedirectUri:REDIRECT_URI})}
+async function signOut(){workspaceAdmin=false;indexEditor=false;editorEmail="";updateIndexRoleUI();resetSearchFiles();resetContractFilePresence();const a=await getAccount();if(a)await msalInstance.logoutPopup({account:a,postLogoutRedirectUri:REDIRECT_URI})}
 
 async function ensureRootFolder(){
  if(await verifyWorkspace())return;
@@ -1183,14 +1184,14 @@ async function migrateExcelReferences(){
 }
 
 async function loadData(){
-  resetSearchFiles();
+  resetSearchFiles();resetContractFilePresence();
   await restoreWorkspace();
   setStatus("Φόρτωση δεδομένων από το OneDrive...");
   const [,data]=await Promise.all([identifyWorkspaceRole(),readJsonFile(DATA_FILE)]);
   if(!Array.isArray(data?.records))throw Error("Μη έγκυρη βάση συμβάσεων.");
   applyIndexRecords(data.records);
   // Η προβολή μορφοποιεί τα κείμενα χωρίς εγγραφή στη βάση κατά την είσοδο.
-  populateYears();render();queueSearchFiles();setStatus("Τα δεδομένα φορτώθηκαν από το OneDrive.","ok");
+  populateYears();render();queueSearchFiles();setStatus("Τα δεδομένα φορτώθηκαν από το OneDrive.","ok");void scanContractFilePresence(true);
 }
 async function saveData(){
   if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error("Δεν έχεις δικαίωμα επεξεργασίας της βάσης μελετών και συμβάσεων.");}
@@ -1229,6 +1230,7 @@ async function syncVisibleContracts(){
     if(generation!==syncGeneration||syncBusy||publicSyncBusy||document.querySelector('dialog[open]')||!sameSync(records,syncBase))return;
     const next=snap.data?.records||[];
     if(!sameSync(next,syncBase)){applyIndexRecords(next);populateYears();render();}
+    void scanContractFilePresence();
     if(workspaceAdmin)await refreshFromParalaves(false);
   }catch(e){console.warn('Συγχρονισμός συμβάσεων:',e.message);}
   finally{refreshBusy=false;}
@@ -1684,7 +1686,7 @@ async function refreshSharedDocuments(){
  const r=records.find(x=>x.id===documentsRecordId);if(!r)return;
  const generation=++docsReadGeneration;const current=()=>generation===docsReadGeneration&&documentsRecordId===r.id&&document.getElementById('docsDialog').open;
  const msg=document.getElementById('docsMessage');msg.textContent='Ανάγνωση κοινόχρηστων αρχείων…';
- try{const base=await docRecordRoot(r);if(!current())return false;const out=[];if(base){const folders=(await docChildren(base)).filter(f=>f.folder);for(let i=0;i<folders.length;i+=4){if(!current())return false;const batch=await Promise.all(folders.slice(i,i+4).map(async folder=>{const cat=Object.keys(DOC_CATEGORIES).find(k=>sharedCategoryFolder(DOC_CATEGORIES[k])===folder.name)||'other';return (await docChildren(driveItemURL(folder.parentReference.driveId,folder.id))).filter(f=>f.file).map(f=>({category:cat,id:f.id,driveId:f.parentReference.driveId,name:legacyDisplayName(f.name),legacyToken:legacySourceToken(f.name),webUrl:f.webUrl,shared:true}));}));out.push(...batch.flat());}}if(!current())return false;sharedDisplayed=out;drawContractDocuments();msg.textContent='Κοινόχρηστα αρχεία: '+out.length+' — SharedDocuments / '+actualDocFolderName(r);return true;
+ try{const base=await docRecordRoot(r);if(!current())return false;const out=[];if(base){const folders=(await docChildren(base)).filter(f=>f.folder);for(let i=0;i<folders.length;i+=4){if(!current())return false;const batch=await Promise.all(folders.slice(i,i+4).map(async folder=>{const cat=Object.keys(DOC_CATEGORIES).find(k=>sharedCategoryFolder(DOC_CATEGORIES[k])===folder.name)||'other';return (await docChildren(driveItemURL(folder.parentReference.driveId,folder.id))).filter(f=>f.file).map(f=>({category:cat,id:f.id,driveId:f.parentReference.driveId,name:legacyDisplayName(f.name),legacyToken:legacySourceToken(f.name),webUrl:f.webUrl,shared:true}));}));out.push(...batch.flat());}}if(!current())return false;sharedDisplayed=out;noteContractFilePresence(r.id,out.some(f=>f.category==='contract'));drawContractDocuments();msg.textContent='Κοινόχρηστα αρχεία: '+out.length+' — SharedDocuments / '+actualDocFolderName(r);return true;
  }catch(e){if(current())msg.textContent='ΣΦΑΛΜΑ ΑΝΑΓΝΩΣΗΣ: '+e.message;return false;}
 }
 async function uploadContractDocuments(){
@@ -1698,9 +1700,10 @@ async function uploadContractDocuments(){
  msg.textContent='Σύνδεση με SharedDocuments…';const base=await docRecordRoot(r,true);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[category]||'ΛΟΙΠΑ'),true);
  for(const f of files){msg.textContent='Μεταφόρτωση: '+f.name;const name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+f.name.replace(/[\\/:*?"<>|]/g,'_');
  const m=await (await docRequest(folder+':/'+encodeURIComponent(name)+':/content?%40microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'Content-Type':f.type||'application/octet-stream','If-None-Match':'*'},body:f})).json();done++;
+ if(category==='contract'){noteContractFilePresence(r.id,true);if(workflowView==='studies')document.getElementById('includeContracted').checked=true;render();}
  if(canEditIndex()&&category==='study'&&/\.docx$/i.test(f.name)){r.documentFiles=Array.isArray(r.documentFiles)?r.documentFiles:[];r.documentFiles.push({category,name:f.name,id:m.id,webUrl:m.webUrl});r.studyFileId=m.id;r.studyFileName=f.name;await saveData();}
  }
- input.value='';const refreshed=await refreshSharedDocuments();if(refreshed)msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία στο SharedDocuments / '+actualDocFolderName(r)+' / '+sharedCategoryFolder(DOC_CATEGORIES[category])+'.';else msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία, αλλά '+msg.textContent;
+ input.value='';const refreshed=await refreshSharedDocuments();if(refreshed)msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία στο SharedDocuments / '+actualDocFolderName(r)+' / '+sharedCategoryFolder(DOC_CATEGORIES[category])+'.'+(category==='contract'?' Η εγγραφή εμφανίζεται πλέον και στις ΣΥΜΒΑΣΕΙΣ.':'');else msg.textContent='Αποθηκεύτηκαν '+done+' αρχεία, αλλά '+msg.textContent;
  }catch(e){msg.textContent='ΣΦΑΛΜΑ: '+e.message+' (Αποθηκεύτηκαν '+done+' από '+files.length+').'+(e.status===403?' Ζήτησε από τον διαχειριστή δικαίωμα επεξεργασίας μόνο στον φάκελο SharedDocuments.':'');alert(msg.textContent);}
  finally{documentsBusy=false;document.getElementById('docsUploadButton').disabled=false;}
 }
@@ -1727,7 +1730,53 @@ function selectedDepartments(){
 
 let workflowView='contracts';
 let recordFormMode='contract', recordFormBusy=false;
-function hasRegisteredContract(r){return Number(r.contractBudget||0)>0;}
+// Contract presence is derived from existing record links or actual files in the contract category.
+// This is read-only metadata, not a second database. No receipt or permission writes.
+let contractFilePresence=new Map(), contractFileRevisions=new Map(), contractPresenceEpoch=0, contractPresenceJob=null, contractPresenceChecked=0;
+function hasLinkedContractFile(r){return !!(r&&(r.contractFileId||r.contractFileUrl||(Array.isArray(r.documentFiles)&&r.documentFiles.some(f=>f?.category==='contract'&&(f.id||f.webUrl)))));}
+function hasRegisteredContract(r){return !!r&&(Number(r.contractBudget||0)>0||hasLinkedContractFile(r)||contractFilePresence.get(String(r.id))===true);}
+function noteContractFilePresence(id,present){
+ const key=String(id),before=contractFilePresence.get(key)===true;
+ contractFileRevisions.set(key,(contractFileRevisions.get(key)||0)+1);contractFilePresence.set(key,present);
+ if(before!==present)render();
+}
+function resetContractFilePresence(){contractPresenceEpoch++;contractPresenceJob=null;contractPresenceChecked=0;contractFilePresence=new Map();contractFileRevisions=new Map();}
+function contractPresenceStatus(message='',retry=false){const e=document.getElementById('contractPresenceStatus');e.textContent=message;e.classList.toggle('hidden',!message);document.getElementById('contractPresenceRetry').classList.toggle('hidden',!retry);}
+async function scanContractFilePresence(force=false){
+ if(syncBase===null||contractPresenceJob)return;
+ if(!force&&contractPresenceChecked&&Date.now()-contractPresenceChecked<60000)return;
+ const epoch=contractPresenceEpoch, valid=()=>epoch===contractPresenceEpoch;
+ const pending=records.filter(r=>!(Number(r.contractBudget||0)>0)&&!hasLinkedContractFile(r));
+ if(!pending.length){contractPresenceStatus();return;}
+ const revisions=new Map(contractFileRevisions);let failures=0;
+ contractPresenceStatus('Έλεγχος αρχείων σύμβασης…');
+ const job=(async()=>{
+  const root=await docRoot(),shared=await docChild(root,SHARED_DOCS);
+  if(!valid())return;
+  const roots=shared?(await docChildren(shared)).filter(f=>f.folder):[];
+  if(!valid())return;
+  const fallbackDrive=workspace()?.driveId||(shared?decodeURIComponent(shared.split('/drives/')[1]?.split('/')[0]||''):'');
+  let cursor=0;
+  async function worker(){while(valid()&&cursor<pending.length){
+   const r=pending[cursor++],key=String(r.id);let present=false;
+   try{
+    const matches=roots.filter(f=>matchesSharedRecord(f,r));
+    for(const folder of matches){
+     const drive=folder.parentReference?.driveId||fallbackDrive;
+     if(!drive||!folder.id)throw Error('Λείπει αναγνωριστικό φακέλου.');
+     const category=await docChild(driveItemURL(drive,folder.id),sharedCategoryFolder(DOC_CATEGORIES.contract));
+     if(category&&(await docChildren(category)).some(f=>f.file)){present=true;break;}
+    }
+    if(valid()&&(contractFileRevisions.get(key)||0)===(revisions.get(key)||0))contractFilePresence.set(key,present);
+   }catch(e){failures++;console.warn('Έλεγχος αρχείου σύμβασης:',e.message);}
+  }}
+  await Promise.all(Array.from({length:Math.min(3,pending.length)},()=>worker()));
+ })();
+ contractPresenceJob=job;
+ try{await job;if(valid()){contractPresenceChecked=Date.now();contractPresenceStatus(failures?'Δεν ελέγχθηκαν όλοι οι φάκελοι συμβάσεων.':'',!!failures);}}
+ catch(e){if(valid()){contractPresenceChecked=Date.now();contractPresenceStatus('Δεν ολοκληρώθηκε ο έλεγχος αρχείων σύμβασης.',true);console.warn(e);}}
+ finally{if(valid()){contractPresenceJob=null;render();}}
+}
 function recordsForWorkflow(all,view,includeContracted=false){
   return all.filter(r=>view==='studies'?(includeContracted||!hasRegisteredContract(r)):hasRegisteredContract(r));
 }
@@ -1736,7 +1785,7 @@ function switchWorkflowView(view){
   if(workflowView===view)return;
   workflowView=view;activeContractsOnly=false;closeContractSearch();
   document.getElementById('searchInput').value='';
-  render();
+  render();if(view==='contracts')void scanContractFilePresence();
 }
 const contractHeadHTML=document.querySelector('#contractsTable thead').innerHTML;
 const studyHeadHTML='<tr><th>ΕΝΕΡΓΕΙΕΣ</th><th>Α/Α<br>ΜΕΛΕΤΗΣ</th><th>ΤΜΗΜΑ</th><th>ΦΟΡΕΑΣ</th><th>ΤΙΤΛΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΤΡΟΠΟΣ<br>ΑΝΑΘΕΣΗΣ</th><th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΣΥΝΤΑΞΑΣ<br>ΜΕΛΕΤΗΣ</th><th>ΑΡΜΟΔΙΑ<br>Δ/ΝΣΗ</th><th>ΚΑΤΑΣΤΑΣΗ</th></tr>';
@@ -1913,10 +1962,10 @@ function render(){
   for(const r of list){
     const st=statusFor(r),expiry=effectiveExpiry(r),days=expiry?daysUntil(expiry):"",bal=effectiveContractBalance(r);
     const tr=document.createElement("tr");
-    const hasContract=Number(r.contractBudget||0)>0;
-    const zeroBalance=hasContract && Number.isFinite(Number(bal)) && Math.abs(Number(bal))<0.005;
-    const expired=hasContract && days!=="" && days!==null && days<0;
-    const last30Days=hasContract && days!=="" && days!==null && days>=0 && days<=30;
+    const hasContract=hasRegisteredContract(r), hasAmount=Number(r.contractBudget||0)>0;
+    const zeroBalance=hasAmount && Number.isFinite(Number(bal)) && Math.abs(Number(bal))<0.005;
+    const expired=hasAmount && days!=="" && days!==null && days<0;
+    const last30Days=hasAmount && days!=="" && days!==null && days>=0 && days<=30;
     if(!studies){if(zeroBalance || expired) tr.classList.add("contract-red");
     else if(last30Days) tr.classList.add("contract-gold");}
     const fileHits=q?searchNames(r).filter(n=>searchTermsMatch(n,q)):[];
@@ -1938,12 +1987,12 @@ function render(){
     tr.innerHTML=`
       <td><div class="actions">
         <button class="btn-blue" onclick="editRecord('${r.id}')">✎</button>
-        <button class="btn-purple" onclick="openParalaves('${r.id}')">ΠΑΡΑΛΑΒΕΣ</button>
+        ${hasAmount?`<button class="btn-purple" onclick="openParalaves('${r.id}')">ΠΑΡΑΛΑΒΕΣ</button>`:`<button class="btn-gray" disabled title="Συμπλήρωσε πρώτα το ποσό σύμβασης">ΠΑΡΑΛΑΒΕΣ</button>`}
         <button class="contract-docs-launch" onclick="openContractDocuments('${r.id}')">📁 ΑΡΧΕΙΑ</button>
       </div></td>
       <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
-      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="num">${euro(r.contractBudget)}</td>
-      <td class="num">${euro(optionAmount(r))}</td><td class="num"><strong>${euro(bal)}</strong></td><td title="${r.extensionExpiry ? "ΠΑΡΑΤΑΣΗ ΑΠΟ " + (r.expiry ? formatDateGR(r.expiry) : "—") : "ΑΡΧΙΚΗ ΛΗΞΗ"}">${expiry ? esc(formatDateGR(expiry)) + (r.extensionExpiry ? "<div style=\"font-size:10px;color:#64748b\">ΠΑΡΑΤΑΣΗ</div>" : "") : ""}</td><td class="center">${days===null?"":days}</td>
+      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
+      <td class="num">${hasAmount||optionAmount(r)>0?euro(optionAmount(r)):"—"}</td><td class="num"><strong>${hasAmount?euro(bal):"—"}</strong></td><td title="${r.extensionExpiry ? "ΠΑΡΑΤΑΣΗ ΑΠΟ " + (r.expiry ? formatDateGR(r.expiry) : "—") : "ΑΡΧΙΚΗ ΛΗΞΗ"}">${expiry ? esc(formatDateGR(expiry)) + (r.extensionExpiry ? "<div style=\"font-size:10px;color:#64748b\">ΠΑΡΑΤΑΣΗ</div>" : "") : ""}</td><td class="center">${days===null?"":days}</td>
       <td><span class="badge ${st.cls}">${st.text}</span></td>
        <td>${esc(toUpperText(r.studyAuthor||""))}</td>
        <td>${esc(toUpperText(r.responsibleDirectorate||""))}</td>`;
@@ -2017,7 +2066,7 @@ field('recordForm').addEventListener('submit',async e=>{
      if(!old)Object.assign(r,{contractor:'',contractBudget:0,optionAmount:0,expiry:'',extensionExpiry:'',vat:24,excelPath:'',excelSheet:'ΣΥΜΒΑΣΗ'});
    }else{
      r.contractor=text('fContractor');r.contractBudget=parseEuroInput(field('fContractBudget').value);
-     if(!Number.isFinite(r.contractBudget)||r.contractBudget<=0)throw Error('Καταχώρισε θετικό ποσό σύμβασης με ΦΠΑ.');
+     if(!Number.isFinite(r.contractBudget)||r.contractBudget<0||(!r.contractBudget&&!(old&&hasRegisteredContract(old)&&!(Number(old.contractBudget||0)>0))))throw Error('Καταχώρισε θετικό ποσό σύμβασης με ΦΠΑ.');
      if((!old||mode==='promote')&&!r.contractor)throw Error('Καταχώρισε τον ανάδοχο της σύμβασης.');
      const optionRaw=field('fOptionAmount').value.trim(),optionValue=parseEuroInput(optionRaw);
      if(optionRaw&&(!Number.isFinite(optionValue)||optionValue<0||!/[0-9]/.test(optionRaw)))throw Error('Μη έγκυρο ποσό προαίρεσης.');
