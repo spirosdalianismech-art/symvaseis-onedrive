@@ -144,7 +144,7 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
 <header>
-  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v58 — ΔΙΑΓΡΑΦΗ ΑΝΑ ΗΜΕΡΟΜΗΝΙΑ</small></h1>
+  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v59 — ΔΙΑΓΡΑΦΗ ΑΝΑ ΗΜΕΡΟΜΗΝΙΑ</small></h1>
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
@@ -347,11 +347,17 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
     </div>
   </section>
 
-  <section class="panel hidden" id="historyPanel">
+  <section class="panel hidden" id="historyPanel" style="scroll-margin-top:100px">
     <div class="panel-title">
       <span>Ιστορικό παραλαβών ανά ημερομηνία</span>
       <button id="resetAllReceiptsButton" type="button" class="red no-print hidden" onclick="resetAllContractReceipts()">ΔΙΑΓΡΑΦΗ ΟΛΩΝ ΤΩΝ ΠΑΡΑΛΑΒΩΝ</button>
       <span class="muted">Οι παραλαβές ομαδοποιούνται ανά ημερομηνία, μία ανά γραμμή</span>
+    </div>
+    <div id="dayDeleteToolbar" class="no-print" style="padding:14px 16px;background:#fff2f2;border-bottom:1px solid #e8b6b6;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <label for="dayDeleteSelect" style="font-weight:700">ΗΜΕΡΟΜΗΝΙΑ ΠΡΟΣ ΔΙΑΓΡΑΦΗ:</label>
+      <select id="dayDeleteSelect" onchange="updateDayDeleteButton()"></select>
+      <button id="dayDeleteButton" type="button" class="red" onclick="deleteSelectedReceiptDay()" disabled>🗑 ΔΙΑΓΡΑΦΗ ΟΛΗΣ ΤΗΣ ΠΑΡΑΛΑΒΗΣ ΗΜΕΡΑΣ</button>
+      <span id="dayDeleteHint" role="status" style="font-size:13px"></span>
     </div>
     <div class="table-wrap">
       <table id="dateHistoryTable">
@@ -796,7 +802,26 @@ function renderDateHistoryMatrix(){
  const l=getLedger(false), table=document.getElementById("dateHistoryTable");
  const head=document.getElementById("dateHistoryHead"),body=document.getElementById("dateHistoryBody");
  let foot=table.querySelector("tfoot");if(!foot){foot=document.createElement("tfoot");table.appendChild(foot);}
- groupedReceiptHistory(l?.items||[],(l?.receipts||[]).filter(r=>l?.entryMode==="app"||r.source==="excel"),head,body,foot);
+ const visible=(l?.receipts||[]).filter(r=>l?.entryMode==="app"||r.source==="excel");
+ groupedReceiptHistory(l?.items||[],visible,head,body,foot);
+ const select=el('dayDeleteSelect'),previous=select.value;
+ select.replaceChildren(new Option('ΕΠΙΛΟΓΗ ΗΜΕΡΟΜΗΝΙΑΣ',''));
+ const counts=new Map();for(const r of visible){const d=String(r.date||'');if(d)counts.set(d,(counts.get(d)||0)+1);}
+ for(const d of [...counts.keys()].sort().reverse())select.add(new Option(formatDateGR(d)+' — '+counts.get(d)+' ΕΓΓΡΑΦΕΣ',d));
+ if(counts.has(previous))select.value=previous;else if(counts.size===1)select.selectedIndex=1;
+ updateDayDeleteButton();
+}
+
+function updateDayDeleteButton(){
+ const l=getLedger(false),select=el('dayDeleteSelect'),button=el('dayDeleteButton'),hint=el('dayDeleteHint');
+ const allowed=workspaceAdmin&&l?.entryMode==='app';
+ select.disabled=!allowed;button.disabled=!allowed||!select.value||busy;
+ hint.textContent=!workspaceAdmin?'ΜΟΝΟ ΠΡΟΒΟΛΗ — απαιτείται σύνδεση διαχειριστή.':!l?'Δεν έχει επιλεγεί σύμβαση.':l.entryMode!=='app'?'Ενεργοποίησε πρώτα τις καταχωρίσεις στην εφαρμογή (μεταφορά ιστορικού Excel).':select.options.length<2?'Δεν υπάρχουν παραλαβές με ημερομηνία.':'Διαγράφονται μόνο οι εγγραφές της επιλεγμένης ημερομηνίας, μετά από επιβεβαίωση.';
+}
+async function deleteSelectedReceiptDay(){
+ const d=el('dayDeleteSelect').value;if(!d||!workspaceAdmin||busy)return;
+ el('dayDeleteButton').disabled=true;
+ try{await deleteReceiptDay(d);}finally{updateDayDeleteButton();}
 }
 
 function formatDateGR(s){
@@ -1506,6 +1531,7 @@ function toggleReceiptsArea(which){
  else if(which==='history')historyOpen=!historyOpen;
  else if(which==='bulk')bulkOpen=!bulkOpen;
  updateReceiptAreas();
+ if(which==='history'&&historyOpen){renderDateHistoryMatrix();el('historyPanel').scrollIntoView({block:'start'});}
 }
 function updateReceiptAreas(){
  const l=getLedger(false),active=l?.entryMode==='app';
@@ -2225,7 +2251,7 @@ async function deleteReceiptDay(date){
   await persistAppLedger(candidate,stored);
   render();setStatus('Διαγράφηκαν '+removed.length+' εγγραφές της ημερομηνίας '+(formatDateGR(date)||'ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ')+'. Τα υπόλοιπα και το ιστορικό ενημερώθηκαν.','ok');
  }catch(e){setStatus('ΔΕΝ ΟΛΟΚΛΗΡΩΘΗΚΕ Η ΔΙΑΓΡΑΦΗ: '+e.message,'err');alert(e.message);}
- finally{busy=false;}
+ finally{busy=false;updateDayDeleteButton();}
 }
 
 async function deleteStoredReceipt(id){
