@@ -138,13 +138,13 @@ html,body{width:100%;max-width:none}
 body.initial-loading > :not(#initialScreen):not(script):not(style){visibility:hidden!important}
 body.initial-loading #initialScreen{display:block;position:fixed;inset:0;background:#f1f5f9;z-index:99999}
 </style>
-<style>body.collaborator #sourceSettings,body.collaborator #simpleReceiptPanel,body.collaborator #migrationPanel,body.collaborator #optionToggleRow,body.collaborator #optionPanel,body.collaborator #entryPanel,body.collaborator #bulkReceiptPanel,body.collaborator #toggleEntryButton,body.collaborator #excelSyncButton,body.collaborator #saveButton,body.collaborator button[onclick^="openReceiptEditor("],body.collaborator button[onclick^="deleteStoredReceipt("],body.collaborator button[onclick*="paralaves-view.html"]{display:none!important}</style>
+<style>body.collaborator #sourceSettings,body.collaborator #simpleReceiptPanel,body.collaborator #migrationPanel,body.collaborator #optionToggleRow,body.collaborator #optionPanel,body.collaborator #entryPanel,body.collaborator #bulkReceiptPanel,body.collaborator #toggleEntryButton,body.collaborator #excelSyncButton,body.collaborator #saveButton,body.collaborator button[onclick^="openReceiptEditor("],body.collaborator button[onclick^="deleteStoredReceipt("],body.collaborator .delete-day-receipts,body.collaborator button[onclick*="paralaves-view.html"]{display:none!important}</style>
 </head>
 <body class="initial-loading collaborator">
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
 <header>
-  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v56 — ΑΜΕΣΗ ΑΠΟΘΗΚΕΥΣΗ</small></h1>
+  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v57 — ΑΜΕΣΗ ΑΠΟΘΗΚΕΥΣΗ</small></h1>
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
@@ -780,7 +780,7 @@ function groupedReceiptHistory(items, receipts, head, body, foot){
   const dates=[...groups.keys()].sort((a,b)=>a===b?0:!a?1:!b?-1:a.localeCompare(b));
   dates.forEach((d,i)=>{
     const alt=i%2?" alt":"", rs=groups.get(d); let daily=0;
-    html+=`<tr class="day-heading${alt}"><td colspan="8">${esc(fmtDate(d))} — ${rs.length} ${rs.length===1?"ΠΑΡΑΛΑΒΗ":"ΠΑΡΑΛΑΒΕΣ"}</td></tr>`;
+    html+=`<tr class="day-heading${alt}"><td colspan="8">${esc(fmtDate(d))} — ${rs.length} ${rs.length===1?"ΠΑΡΑΛΑΒΗ":"ΠΑΡΑΛΑΒΕΣ"}${workspaceAdmin&&getLedger(false)?.entryMode==="app"?` <button type="button" class="red no-print delete-day-receipts" style="float:right;padding:6px 10px;font-size:12px" data-date="${esc(d)}" onclick="deleteReceiptDay(this.dataset.date)">🗑 ΔΙΑΓΡΑΦΗ ΟΛΗΣ ΤΗΣ ΠΑΡΑΛΑΒΗΣ ΗΜΕΡΑΣ</button>`:""}</td></tr>`;
     rs.forEach((r,j)=>{
       const it=items.find(x=>x.id===r.itemId), val=Number(r.netValue||0), isUnits=r.mode==="units";
       daily+=val;
@@ -2199,6 +2199,34 @@ async function saveReceiptCorrection(){
 
 
 /* v30 — Διαγραφή μίας παραλαβής από το αποθηκευμένο ιστορικό, με backup και έλεγχο ταυτόχρονης επεξεργασίας. */
+
+async function deleteReceiptDay(date){
+ if(busy||!workspaceAdmin)return;
+ const cid=currentId,local=getLedger(false),contract=getContract();
+ if(!local||local.entryMode!=='app'||!contract)return;
+ const matches=r=>String(r.date||'')===date;
+ const rows=local.receipts.filter(matches);
+ if(!rows.length)return;
+ const total=rows.reduce((sum,r)=>sum+Number(r.netValue||0),0);
+ if(!confirm('ΔΙΑΓΡΑΦΗ ΟΛΗΣ ΤΗΣ ΠΑΡΑΛΑΒΗΣ ΗΜΕΡΑΣ;\n\nΣύμβαση: '+(contract.studyNo||contract.title)+'\nΗμερομηνία: '+(formatDateGR(date)||'ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ')+'\nΕγγραφές: '+rows.length+'\nΣύνολο χωρίς ΦΠΑ: '+euro(total)+'\n\nΘα διαγραφούν όλες οι εγγραφές της συγκεκριμένης ημερομηνίας, ακόμη και αν προέρχονται από διαφορετικές καταχωρίσεις. Οι υπόλοιπες ημερομηνίες δεν αλλάζουν. Θα κρατηθεί αντίγραφο ασφαλείας.'))return;
+ busy=true;
+ try{
+  const latest=await readJson(PAR_FILE),stored=latest?.contracts?.find(x=>x.contractId===cid);
+  if(!stored||stored.entryMode!=='app'||currentId!==cid||persistentLedgerSignature(stored)!==persistentLedgerSignature(local))throw Error('Τα στοιχεία άλλαξαν. Ανανέωσε τη σελίδα πριν από τη διαγραφή.');
+  const candidate=JSON.parse(JSON.stringify(stored)),removed=candidate.receipts.filter(matches);
+  candidate.receipts=candidate.receipts.filter(r=>!matches(r));
+  candidate.deletionHistory=Array.isArray(candidate.deletionHistory)?candidate.deletionHistory:[];
+  const deletedAt=new Date().toISOString();
+  for(const receipt of removed)candidate.deletionHistory.push({receiptId:receipt.id,deletedAt,receipt});
+  summarizeApp(candidate,contract);
+  await writeJson('paralaves-backup-'+cid+'-'+Date.now()+'.json',stored);
+  if(currentId!==cid||!workspaceAdmin)throw Error('Άλλαξε η επιλεγμένη σύμβαση ή η πρόσβαση. Δεν έγινε διαγραφή.');
+  await persistAppLedger(candidate,stored);
+  render();setStatus('Διαγράφηκαν '+removed.length+' εγγραφές της ημερομηνίας '+(formatDateGR(date)||'ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ')+'. Τα υπόλοιπα και το ιστορικό ενημερώθηκαν.','ok');
+ }catch(e){setStatus('ΔΕΝ ΟΛΟΚΛΗΡΩΘΗΚΕ Η ΔΙΑΓΡΑΦΗ: '+e.message,'err');alert(e.message);}
+ finally{busy=false;}
+}
+
 async function deleteStoredReceipt(id){
  if(busy)return;
  const cid=currentId;
