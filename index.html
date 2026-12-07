@@ -704,6 +704,8 @@ body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{dis
   <button class="btn-gray owner-only" id="exportWorkspaceCodeBtn" onclick="exportWorkspaceCode()">Κωδικός σύνδεσης συνεργάτη</button>
   <button id="bulkDocsBtn" class="btn-green owner-only" onclick="migrateAllDocuments()">Συγχρονισμός παλαιών αρχείων</button>
   <button class="btn-blue owner-only" onclick="migrateExcelReferences()">Σύνδεση Excel με ID</button>
+  <button class="btn-green owner-only" type="button" onclick="document.getElementById('studyGroupingInput').click()">ΟΜΑΔΟΠΟΙΗΣΗ ΠΑΛΑΙΩΝ ΜΕΛΕΤΩΝ</button>
+  <input id="studyGroupingInput" class="hidden" type="file" accept=".json,application/json" onchange="importStudyGrouping(this)">
   </div></details>
 </div>
 
@@ -2396,6 +2398,69 @@ window.addEventListener("DOMContentLoaded",async()=>{
   }
   schedule();
 })();
+</script>
+<script>
+// Local, administrator-only import of study grouping metadata. No document or receipt mutations.
+function prepareStudyGrouping(all,plan){
+ if(plan?.version!==1||plan.kind!=='study-grouping'||!Array.isArray(plan.groups)||!Array.isArray(plan.singles))throw Error('Μη έγκυρο αρχείο ομαδοποίησης.');
+ const next=copyRecords(all),byId=new Map(next.map(r=>[r.id,r]));
+ if(byId.size!==next.length)throw Error('Υπάρχουν διπλά ID στη βάση.');
+ const touched=new Set();let changed=0;
+ function findMember(m,year,department){
+  if(!m||typeof m.id!=='string'||typeof m.group!=='string'||!m.group.trim()||touched.has(m.id))throw Error('Μη έγκυρη ή διπλή αντιστοίχιση.');
+  touched.add(m.id);const r=byId.get(m.id);if(!r||Number(r.year)!==year||r.department!==department||!(Number(r.contractBudget)>0))throw Error('Η σύμβαση δεν βρέθηκε ή άλλαξε: '+m.studyNo);return r;
+ }
+ for(const g of plan.groups){
+  if(!g||!Number.isInteger(g.year)||typeof g.department!=='string'||typeof g.studyNo!=='string'||typeof g.title!=='string'||!g.title.trim()||!/^study-\d{4}-[0-9]+-grouped$/.test(g.rootId)||!Array.isArray(g.members)||g.members.length<2)throw Error('Μη έγκυρη κύρια μελέτη.');
+  const members=g.members.map(m=>findMember(m,g.year,g.department));
+  let root=byId.get(g.rootId);
+  if(root){
+   if(root.parentStudyId||hasRegisteredContract(root)||root.studyNo!==g.studyNo||root.year!==g.year||root.department!==g.department)throw Error('Σύγκρουση κύριας μελέτης '+g.studyNo);
+   // Re-import must not override later edits, including group corrections.
+   if(!members.every((r,i)=>r.parentStudyId===root.id&&r.contractGroup===g.members[i].group))throw Error('Η μελέτη '+g.studyNo+' έχει ήδη διαφορετική ομαδοποίηση. Δεν αλλάζει.');
+   continue;
+  }
+  if(next.some(r=>!r.parentStudyId&&Number(r.year)===g.year&&r.department===g.department&&String(r.studyNo)===g.studyNo))throw Error('Υπάρχει ήδη κύρια μελέτη '+g.studyNo+'. Χρησιμοποίησε τη χειροκίνητη σύνδεση.');
+  for(let i=0;i<members.length;i++){
+   const r=members[i],m=g.members[i];
+   if(r.parentStudyId||r.contractGroup||r.studyNo!==m.studyNo||r.title!==m.title||Number(r.studyBudget||0)!==0||next.some(x=>x.parentStudyId===r.id))throw Error('Η σύμβαση '+m.studyNo+' έχει αλλάξει. Δεν έγινε καμία ομαδοποίηση.');
+  }
+  root=Object.fromEntries(STUDY_FIELDS.filter(k=>Object.hasOwn(members[0],k)).map(k=>[k,copyRecords(members[0][k])]));
+  Object.assign(root,{id:g.rootId,studyNo:g.studyNo,title:g.title,contractor:'',contractBudget:0,optionAmount:0,expiry:'',extensionExpiry:'',vat:24,excelPath:'',excelSheet:'ΣΥΜΒΑΣΗ'});
+  next.push(root);byId.set(root.id,root);changed++;
+  for(let i=0;i<members.length;i++){
+   const r=members[i];r.previousStudyFields=Object.fromEntries(STUDY_FIELDS.filter(k=>Object.hasOwn(r,k)).map(k=>[k,copyRecords(r[k])]));r.parentStudyId=root.id;r.contractGroup=g.members[i].group;
+   for(const k of STUDY_FIELDS){if(Object.hasOwn(root,k))r[k]=copyRecords(root[k]);else delete r[k];}changed++;
+  }
+ }
+ for(const m of plan.singles){
+  const r=findMember(m,m.year,m.department);
+  if(r.studyNo!==m.studyNo||r.title!==m.title||r.parentStudyId||(r.contractGroup&&r.contractGroup!==m.group))throw Error('Η σύμβαση '+m.studyNo+' έχει αλλάξει.');
+  if(!r.contractGroup){r.contractGroup=m.group;changed++;}
+ }
+ return {next,changed};
+}
+async function importStudyGrouping(input){
+ const file=input.files[0];input.value='';if(!file)return;
+ if(!workspaceAdmin||syncBase===null||syncBusy||recordFormBusy||!sameSync(records,syncBase)){alert('Απαιτείται διαχειριστής, ολοκληρωμένη φόρτωση και καμία εκκρεμής αλλαγή.');return;}
+ recordFormBusy=true;
+ try{
+  const plan=JSON.parse(await file.text());
+  if(!workspaceAdmin||syncBusy||!sameSync(records,syncBase))throw Error('Η βάση άλλαξε. Δοκίμασε ξανά.');
+  const snap=await readIndexSnapshot();if(!Array.isArray(snap.data?.records))throw Error('Δεν βρέθηκε η βάση.');
+  if(!workspaceAdmin||syncBusy||!sameSync(records,syncBase))throw Error('Η βάση άλλαξε. Δοκίμασε ξανά.');
+  applyIndexRecords(snap.data.records);const before=copyRecords(records),generation=syncGeneration;
+  const {next,changed}=prepareStudyGrouping(before,plan);
+  if(!changed){alert('Η ομαδοποίηση έχει ήδη εφαρμοστεί.');return;}
+  const details=plan.groups.map(g=>g.studyNo+'/'+g.year+' — '+g.members.length+' συμβάσεις').join('\n');
+  if(!confirm('ΟΜΑΔΟΠΟΙΗΣΗ ΜΕΛΕΤΩΝ\n'+details+'\n\nΘα διατηρηθούν τα ID, τα έγγραφα, τα ποσά και οι παραλαβές. Θα ληφθεί αντίγραφο της τρέχουσας βάσης.\n\nΣυνέχεια;'))return;
+  if(generation!==syncGeneration||!sameSync(before,records))throw Error('Η βάση άλλαξε. Δοκίμασε ξανά.');
+  downloadTextFile('backup-symvaseis-'+Date.now()+'.json',JSON.stringify(snap.data,null,2));
+  records=next;await saveData();resetSearchFiles();populateYears();render();queueSearchFiles();setStatus('Η ομαδοποίηση αποθηκεύτηκε στο OneDrive.','ok');
+ }catch(e){alert('Δεν ολοκληρώθηκε η ομαδοποίηση: '+e.message);populateYears();render();}
+ finally{recordFormBusy=false;}
+}
+
 </script>
 </body>
 </html>
