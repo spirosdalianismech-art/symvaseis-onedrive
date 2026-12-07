@@ -276,7 +276,7 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
     <button class="purple" id="toggleReportsButton" type="button" aria-expanded="false" aria-controls="summaryPanel" onclick="toggleReceiptsArea('reports')">▤ ΣΥΓΚΕΝΤΡΩΤΙΚΟΣ ΠΙΝΑΚΑΣ</button>
     <button class="purple" id="toggleHistoryButton" type="button" aria-expanded="false" aria-controls="historyPanel" onclick="toggleReceiptsArea('history')">▤ ΙΣΤΟΡΙΚΟ ΠΑΡΑΛΑΒΩΝ</button>
     
-    <button class="gray" type="button" onclick="exportAppExcel()" id="bulkExportButton">ΕΞΑΓΩΓΗ EXCEL</button>
+    <button class="gray" type="button" onclick="exportAppExcel()" id="bulkExportButton">ΛΗΨΗ EXCEL — ΠΑΡΑΛΑΒΕΣ ΚΑΙ ΥΠΟΛΟΙΠΑ</button>
   </div>
   <section class="panel no-print hidden" id="bulkReceiptPanel">
     <div class="panel-title">ΚΑΤΑΧΩΡΙΣΗ ΠΑΡΑΛΑΒΗΣ — ΟΛΑ ΤΑ ΥΛΙΚΑ ΚΑΙ ΠΡΟΑΙΡΕΣΗ</div>
@@ -1534,7 +1534,7 @@ function updateReceiptAreas(){
  el('toggleReportsButton').textContent=reportsOpen?'✕ ΚΛΕΙΣΙΜΟ ΣΥΓΚΕΝΤΡΩΤΙΚΟΥ':'▤ ΣΥΓΚΕΝΤΡΩΤΙΚΟΣ ΠΙΝΑΚΑΣ';
 
 
- el('bulkExportButton').disabled=!active;
+ el('bulkExportButton').disabled=!l||!l.items?.length;
  if(direct && entryOpen)renderBulkReceiptItems();
 }
 function renderBulkReceiptItems(){
@@ -1806,7 +1806,42 @@ function previewAppReceipt(){
 }
 
 async function commitAppReceipt(){if(busy)return;busy=true;const cid=currentId;try{const r=draftAppReceipt();if(!r.date)throw Error('Επίλεξε ημερομηνία.');const latest=await readJson(PAR_FILE),old=latest?.contracts?.find(x=>x.contractId===cid);if(!old||old.entryMode!=='app')throw Error('Δεν βρέθηκε ενεργή καταχώριση.');const local=getLedger(false);if(currentId!==cid||JSON.stringify(old.receipts)!==JSON.stringify(local.receipts))throw Error('Τα δεδομένα άλλαξαν. Ανανέωσε τη σελίδα.');const duplicate=old.receipts.some(z=>z.itemId===r.itemId&&z.date===r.date&&z.mode===r.mode&&Number(z.units)===r.units&&cents(z.netValue)===cents(r.netValue)&&String(z.note||'')===r.note);if(duplicate&&!confirm('Βρέθηκε ίδια παραλαβή. Είναι πράγματι διαφορετική εγγραφή;'))return;const candidate=JSON.parse(JSON.stringify(old));candidate.receipts.push(r);validateOptionLedger(candidate,getContract());summarizeApp(candidate,getContract());await persistAppLedger(candidate,old);el('appQty').value='';el('appMoney').value='';el('appNote').value='';render();setStatus('Η παραλαβή αποθηκεύτηκε στο OneDrive.','ok');}catch(e){setStatus('ΔΕΝ ΑΠΟΘΗΚΕΥΤΗΚΕ: '+e.message,'err');}finally{busy=false;previewAppReceipt();}}
-async function exportAppExcel(){const l=getLedger(false);if(!l||l.entryMode!=='app')return;try{await ultraExcel();}catch(e){setStatus(e.message,'err');return;}const wb=XLSX.utils.book_new();const data=[['Ημερομηνία','Είδος','ΟΜΑΔΑ','Μ.Μ.','Τρόπος','Ποσότητα','Αξία χωρίς ΦΠΑ','Παρατήρηση']];for(const r of [...l.receipts].sort((a,b)=>a.date.localeCompare(b.date))){const it=l.items.find(i=>i.id===r.itemId);data.push([r.date,it?.description,itemGroup(it),it?.unit,r.mode==='units'?'ΠΟΣΟΤΗΤΑ':'ΧΡΗΜΑΤΙΚΗ ΑΞΙΑ',r.mode==='units'?r.units:null,r.netValue,r.note]);}XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),'ΠΑΡΑΛΑΒΕΣ');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Είδος','ΟΜΑΔΑ','Αρχική ποσότητα','Προαίρεση','Συνολική ποσότητα','Τιμή μονάδας','Συνολική αξία','Υπόλοιπο αξίας'],...l.items.map(it=>[it.description,itemGroup(it),it.initialQty,Number(it.optionQty||0),Number(it.initialQty)+Number(it.optionQty||0),it.unitPrice,Number(it.initialNet)+Number(it.optionQty||0)*Number(it.unitPrice),computeLine(it,l).remainingNet])]),'ΣΥΜΒΑΣΗ');XLSX.writeFile(wb,'ΠΑΡΑΛΑΒΕΣ-'+String(l.studyNo||'ΣΥΜΒΑΣΗ').replace(/[^\p{L}\p{N}-]/gu,'_')+'.xlsx');}
+// Read-only export, no network writes. Uses the same line calculations as the on-screen report.
+function receiptExportRows(l,c){
+ const vat=Number(l.vat??c.vat??24),factor=1+vat/100;
+ const money=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
+ const rows=[['Α/Α','Είδος','Ομάδα','Μ.Μ.','Αρχική ποσότητα','Προαίρεση','Συνολική ποσότητα','Τιμή μονάδας','Συνολική αξία χωρίς ΦΠΑ','Παραληφθείσα ποσότητα','Παραληφθείσα αξία χωρίς ΦΠΑ','Υπόλοιπο ποσότητας','Υπόλοιπο χωρίς ΦΠΑ','Υπόλοιπο με ΦΠΑ']];
+ const history=[['Ημερομηνία','Είδος','Ομάδα','Μ.Μ.','Τρόπος','Ποσότητα','Αξία χωρίς ΦΠΑ','Αξία με ΦΠΑ','Παρατήρηση']];
+ const byId=new Map(l.items.map(it=>[it.id,it]));
+ let initial=0,remaining=0,baseInitial=0;
+ l.items.forEach((it,i)=>{
+  const x=computeLine(it,l),opt=l.entryMode==='app'?Number(it.optionQty||0):0;
+  const qty=Number(it.initialQty||0)+opt,net=Number(it.initialNet||0)+opt*Number(it.unitPrice||0);
+  const used=x.remainingUnits===null?null:qty-x.remainingUnits;
+  rows.push([i+1,it.description||'',itemGroup(it),it.unit||'',Number(it.initialQty||0),opt,qty,Number(it.unitPrice||0),money(net),used,money(net-x.remainingNet),x.remainingUnits,money(x.remainingNet),money(x.remainingNet*factor)]);
+  initial+=net;remaining+=x.remainingNet;baseInitial+=Number(it.initialNet||0);
+ });
+ for(const r of [...(l.receipts||[])].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))){
+  const it=byId.get(r.itemId);history.push([r.date||'',it?.description||'ΜΗ ΑΝΑΓΝΩΡΙΣΜΕΝΟ ΕΙΔΟΣ',itemGroup(it),it?.unit||'',r.mode==='units'?'ΠΟΣΟΤΗΤΑ':'ΧΡΗΜΑΤΙΚΗ ΑΞΙΑ',r.mode==='units'?Number(r.units||0):null,money(r.netValue||0),money(Number(r.netValue||0)*factor),r.note||'']);
+ }
+ // Legacy totals match recompute(): remaining amount is floored at zero.
+ const totalRemaining=l.entryMode==='app'?remaining:Math.max(0,remaining);
+ const summary=[['Στοιχείο','Τιμή'],['Α/Α μελέτης',c.studyNo||l.studyNo||''],['Τίτλος',c.title||l.title||''],['Ανάδοχος',c.contractor||''],['ΦΠΑ (%)',vat],['Αρχική σύμβαση χωρίς ΦΠΑ',money(baseInitial)],['Σύνολο με προαίρεση χωρίς ΦΠΑ',money(initial)],['Σύνολο παραλαβών χωρίς ΦΠΑ',money(initial-remaining)],['Υπόλοιπο χωρίς ΦΠΑ',money(totalRemaining)],['ΦΠΑ υπολοίπου',money(totalRemaining*vat/100)],['Υπόλοιπο με ΦΠΑ',money(totalRemaining*factor)],['Σημείωση','Κενή ποσότητα = δεν μπορεί να εξαχθεί με βεβαιότητα από χρηματική παραλαβή. Το ιστορικό περιλαμβάνει τις αποθηκευμένες αναλυτικές εγγραφές.']];
+ return {rows,history,summary};
+}
+async function exportAppExcel(){
+ const live=getLedger(false),contract=getContract();if(!live||!contract||!live.items?.length)return;
+ const l=JSON.parse(JSON.stringify(live)),c=JSON.parse(JSON.stringify(contract));
+ try{
+  await ultraExcel();const {rows,history,summary}=receiptExportRows(l,c),wb=XLSX.utils.book_new();
+  for(const [name,data,widths] of [['ΣΥΝΟΨΗ',summary,[40,75]],['ΥΠΟΛΟΙΠΑ',rows,[7,48,25,10,17,14,17,16,24,22,25,20,23,23]],['ΠΑΡΑΛΑΒΕΣ',history,[16,48,25,10,22,15,23,22,40]]]){
+   const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=widths.map(w=>({wch:w}));
+   if(name!=='ΣΥΝΟΨΗ')ws['!autofilter']={ref:ws['!ref']};
+   XLSX.utils.book_append_sheet(wb,ws,name);
+  }
+  XLSX.writeFile(wb,'ΠΑΡΑΛΑΒΕΣ-'+String(c.studyNo||l.studyNo||'ΣΥΜΒΑΣΗ').replace(/[^\p{L}\p{N}-]/gu,'_')+'.xlsx');
+ }catch(e){setStatus('Αποτυχία εξαγωγής Excel: '+e.message,'err');}
+}
 
 /* Εισαγωγή από μελέτη .docx με υποχρεωτική επιβεβαίωση, μόνο χωρίς προηγούμενες παραλαβές. */
 let studyWordDraft=null;
