@@ -687,6 +687,7 @@ body.collaborator .study-promote{display:none!important}
   <details class="settings-menu"><summary>⚙ Ρυθμίσεις</summary><div class="settings-items">
   <button class="btn-blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button>
   <button class="btn-blue owner-only" type="button" onclick="configureIndexEditor()">ΔΙΚΑΙΩΜΑΤΑ ΥΠΕΥΘΥΝΟΥ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ</button>
+  <button class="btn-red owner-only" type="button" onclick="configureDeletionPin()">ΟΡΙΣΜΟΣ / ΑΛΛΑΓΗ ΚΩΔΙΚΟΥ ΔΙΑΓΡΑΦΗΣ</button>
   <button class="btn-gray owner-only" id="exportWorkspaceCodeBtn" onclick="exportWorkspaceCode()">Κωδικός σύνδεσης συνεργάτη</button>
   <button id="bulkDocsBtn" class="btn-green owner-only" onclick="migrateAllDocuments()">Συγχρονισμός παλαιών αρχείων</button>
   <button class="btn-blue owner-only" onclick="migrateExcelReferences()">Σύνδεση Excel με ID</button>
@@ -804,7 +805,7 @@ body.collaborator .study-promote{display:none!important}
   </div>
   <div id="recordFormError" class="form-error hidden" role="alert" style="margin:0 22px 10px"></div>
   <div class="dialog-actions">
-    <button type="button" id="deleteBtn" class="btn-red hidden" onclick="deleteCurrentRecord()">Διαγραφή</button>
+    <button type="button" id="deleteBtn" class="btn-red hidden" onclick="deleteCurrentRecord()">ΔΙΑΓΡΑΦΗ ΕΓΓΡΑΦΗΣ</button>
     <button type="button" class="btn-gray" onclick="closeDialog()">Ακύρωση</button>
     <button type="submit" class="btn-blue">Αποθήκευση</button>
   </div>
@@ -1192,12 +1193,12 @@ async function loadData(){
   // Η προβολή μορφοποιεί τα κείμενα χωρίς εγγραφή στη βάση κατά την είσοδο.
   populateYears();render();queueSearchFiles();setStatus("Τα δεδομένα φορτώθηκαν από το OneDrive.","ok");void scanContractFilePresence(true);
 }
-async function saveData(){
+async function saveData({deleteId=null}={}){
   if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error("Δεν έχεις δικαίωμα επεξεργασίας της βάσης μελετών και συμβάσεων.");}
   if(syncBusy)throw Error("Υπάρχει ήδη αποθήκευση σε εξέλιξη.");
   if(syncBase===null)throw Error("Συνδεθείτε και φορτώστε πρώτα τις συμβάσεις.");
   syncBusy=true;syncGeneration++;
-  const base=copyRecords(syncBase), local=copyRecords(records);
+  const base=copyRecords(syncBase), local=copyRecords(deleteId===null?records:records.filter(r=>r.id!==deleteId));
   let snap;
   try{
     for(let attempt=0;attempt<4;attempt++){
@@ -2043,8 +2044,8 @@ function editRecord(x,mode='contract'){
  field('dialogTitle').textContent=mode==='study'?'Επεξεργασία μελέτης':mode==='promote'?'Καταχώριση σύμβασης από μελέτη':'Επεξεργασία σύμβασης';
  const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:r.studyNo||'',fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
  Object.entries(vals).forEach(([k,v])=>{if(k==='fExecution')setExecutionSelection(v);else field(k).value=v;});
- // No deletion from the promotion form or from the study view of an existing contract.
- field('deleteBtn').classList.toggle('hidden',mode==='promote'||(mode==='study'&&hasRegisteredContract(r)));
+ // The same protected deletion is available from either view of a saved record.
+ field('deleteBtn').classList.toggle('hidden',mode==='promote'||!canEditIndex());
  field('recordDialog').showModal();
 }
 function registerContractFromStudy(x){editRecord(x,'promote');}
@@ -2102,9 +2103,84 @@ async function uploadContractFile(r,file){
   const p=encPath(APP_FOLDER+"/Files/"+safe);const resp=await graph("https://graph.microsoft.com/v1.0/me/drive/root:/"+p+":/content",{method:"PUT",headers:{"Content-Type":file.type||"application/octet-stream"},body:file});
   if(!resp.ok)throw new Error(await resp.text());return resp.json()
 }
+// A deletion PIN is an additional application safeguard, not a substitute for OneDrive ACLs.
+const DELETE_PIN_FILE='symvaseis-delete-pin.json';
+const DELETE_PIN_ROUNDS=210000;
+let deletionPinConfigBusy=false;
+function deletePinURL(){return GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+DELETE_PIN_FILE)+':/content';}
+function pinBytesToHex(bytes){return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');}
+async function deriveDeletionPin(pin,salt){
+ if(!globalThis.crypto?.subtle)throw Error('Ο κωδικός διαγραφής απαιτεί ασφαλή σύνδεση HTTPS.');
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(salt.match(/../g),h=>parseInt(h,16)),iterations:DELETE_PIN_ROUNDS,hash:'SHA-256'},key,256);
+ return pinBytesToHex(new Uint8Array(bits));
+}
+async function readDeletionPin(){
+ const response=await graph(deletePinURL());
+ if(response.status===404)return null;
+ if(!response.ok)throw Error('Δεν ήταν δυνατή η ανάγνωση του κωδικού διαγραφής (HTTP '+response.status+').');
+ const config=await response.json();
+ if(config?.version!==1||config.iterations!==DELETE_PIN_ROUNDS||!(/^[a-f0-9]{32}$/).test(config.salt)||!(/^[a-f0-9]{64}$/).test(config.hash))throw Error('Μη έγκυρη ρύθμιση κωδικού διαγραφής. Επικοινώνησε με τον διαχειριστή.');
+ return config;
+}
+function askDeletionPin(title,message){
+ return new Promise(resolve=>{
+  const dialog=document.createElement('dialog');dialog.style.width='min(440px,94vw)';
+  const form=document.createElement('form');form.method='dialog';
+  const head=document.createElement('div');head.className='dialog-head';const h=document.createElement('h2');h.textContent=title;head.append(h);
+  const body=document.createElement('div');body.className='dialog-body';
+  const label=document.createElement('label');label.textContent=message;label.style.display='block';
+  const input=document.createElement('input');input.type='password';input.inputMode='numeric';input.autocomplete='off';input.required=true;input.minLength=6;input.maxLength=20;input.pattern='[0-9]{6,20}';input.title='6 έως 20 ψηφία';input.style.cssText='display:block;width:100%;margin-top:12px;';label.append(input);body.append(label);
+  const actions=document.createElement('div');actions.className='dialog-actions';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='btn-gray';cancel.textContent='ΑΚΥΡΩΣΗ';
+  const ok=document.createElement('button');ok.type='submit';ok.className='btn-red';ok.textContent='ΣΥΝΕΧΕΙΑ';actions.append(cancel,ok);form.append(head,body,actions);dialog.append(form);document.body.append(dialog);
+  let result=null;cancel.onclick=()=>dialog.close();form.onsubmit=e=>{e.preventDefault();if(!input.checkValidity()){input.reportValidity();return;}result=input.value;input.value='';dialog.close();};
+  dialog.addEventListener('close',()=>{input.value='';dialog.remove();resolve(result);},{once:true});
+  dialog.showModal();input.focus();
+ });
+}
+async function configureDeletionPin(){
+ if(!workspaceAdmin||syncBase===null||deletionPinConfigBusy||syncBusy||recordFormBusy){alert('Απαιτείται σύνδεση διαχειριστή και ολοκλήρωση της φόρτωσης.');return;}
+ deletionPinConfigBusy=true;
+ try{
+  const pin=await askDeletionPin('ΚΩΔΙΚΟΣ ΔΙΑΓΡΑΦΗΣ','Όρισε νέο κωδικό 6 έως 20 ψηφίων. Μόνο ο ιδιοκτήτης μπορεί να τον αλλάζει.');if(pin===null)return;
+  const repeat=await askDeletionPin('ΕΠΙΒΕΒΑΙΩΣΗ ΚΩΔΙΚΟΥ','Πληκτρολόγησε ξανά τον νέο κωδικό.');if(repeat===null)return;
+  if(pin!==repeat)throw Error('Οι δύο κωδικοί δεν συμφωνούν. Δεν έγινε αλλαγή.');
+  if(!workspaceAdmin)throw Error('Δεν έχεις πλέον δικαίωμα αλλαγής κωδικού.');
+  const salt=pinBytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+  await writeJsonFile(DELETE_PIN_FILE,{version:1,iterations:DELETE_PIN_ROUNDS,salt,hash:await deriveDeletionPin(pin,salt),updatedAt:new Date().toISOString()});
+  alert('Ο κωδικός διαγραφής αποθηκεύτηκε. Δώσε τον μόνο στον υπεύθυνο που επιτρέπεται να διαγράφει.');
+ }catch(e){alert('Δεν αποθηκεύτηκε ο κωδικός: '+e.message);}
+ finally{deletionPinConfigBusy=false;}
+}
 async function deleteCurrentRecord(){
-  if(!canEditIndex()||syncBusy||recordFormBusy||!currentEditingId||recordFormMode==='promote')return;const r=records.find(x=>x.id===currentEditingId);if(recordFormMode==='study'&&hasRegisteredContract(r))return;if(!confirm(`Να διαγραφεί η εγγραφή "${r?.title||""}";`))return;
-  try{if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις πλέον δικαίωμα διαγραφής.');const p=await readJsonFile(PAR_FILE);if(!Array.isArray(p?.contracts))throw Error('Δεν επιβεβαιώθηκε η κατάσταση των παραλαβών.');if(p.contracts.some(l=>l.contractId===r.id&&(l.items?.length||l.receipts?.length)))throw Error('Η σύμβαση έχει υλικά ή παραλαβές. Μόνο ο ιδιοκτήτης μπορεί να τη διαγράψει.');}records=records.filter(x=>x.id!==currentEditingId);await saveData();closeDialog();populateYears();render();setStatus("Η εγγραφή διαγράφηκε από το OneDrive.","ok")}catch(e){closeDialog();setStatus("Δεν έγινε διαγραφή: "+e.message,"error")}
+ if(!canEditIndex()||syncBase===null||syncBusy||recordFormBusy||!currentEditingId||recordFormMode==='promote'||deletionPinConfigBusy)return;
+ const target=records.find(x=>x.id===currentEditingId);if(!target)return;
+ const original=copyRecords(target), targetId=target.id;
+ const deleteBtn=field('deleteBtn'), submit=field('recordForm').querySelector('button[type="submit"]');
+ recordFormBusy=true;deleteBtn.disabled=true;submit.disabled=true;showRecordFormError();
+ try{
+  if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις πλέον δικαίωμα διαγραφής.');}
+  const config=await readDeletionPin();
+  if(!config)throw Error('Δεν έχει οριστεί κωδικός διαγραφής. Ο διαχειριστής πρέπει να τον ορίσει από Ρυθμίσεις → ΟΡΙΣΜΟΣ / ΑΛΛΑΓΗ ΚΩΔΙΚΟΥ ΔΙΑΓΡΑΦΗΣ.');
+  const pin=await askDeletionPin('ΠΡΟΣΤΑΤΕΥΜΕΝΗ ΔΙΑΓΡΑΦΗ','Κωδικός για διαγραφή της εγγραφής '+(target.studyNo||'')+' — '+(target.title||''));if(pin===null)return;
+  if(await deriveDeletionPin(pin,config.salt)!==config.hash)throw Error('Λάθος κωδικός. Δεν έγινε διαγραφή.');
+  const p=await readJsonFile(PAR_FILE);if(!Array.isArray(p?.contracts))throw Error('Δεν επιβεβαιώθηκε η κατάσταση των παραλαβών.');
+  const linked=p.contracts.some(l=>l.contractId===targetId&&(l.items?.length||l.receipts?.length));
+  if(linked&&!workspaceAdmin)throw Error('Η σύμβαση έχει υλικά ή παραλαβές. Μόνο ο ιδιοκτήτης μπορεί να τη διαγράψει.');
+  const description='Α/Α: '+(target.studyNo||'—')+' | ΕΤΟΣ: '+(target.year||'—')+'\n'+(target.title||'');
+  const warning='Η κοινή εγγραφή θα αφαιρεθεί από τις ΜΕΛΕΤΕΣ και, αν υπάρχει, από τις ΣΥΜΒΑΣΕΙΣ. Τα αρχεία του OneDrive δεν διαγράφονται.';
+  const receiptsWarning=linked?'\n\nΠΡΟΣΟΧΗ: Υπάρχουν υλικά ή παραλαβές. Η βάση παραλαβών δεν θα τροποποιηθεί και μπορεί να πάψει να εμφανίζει τη συγκεκριμένη σύμβαση.':' '; 
+  if(!confirm('ΟΡΙΣΤΙΚΗ ΔΙΑΓΡΑΦΗ ΕΓΓΡΑΦΗΣ;\n\n'+description+'\n\n'+warning+receiptsWarning+'\n\nΘέλεις να συνεχίσεις;'))return;
+  const freshConfig=await readDeletionPin();if(!freshConfig||freshConfig.salt!==config.salt||freshConfig.hash!==config.hash)throw Error('Ο κωδικός άλλαξε. Επανάλαβε τη διαδικασία.');
+  if(!sameSync(records.find(r=>r.id===targetId),original))throw Error('Η εγγραφή άλλαξε κατά την επιβεβαίωση. Ανανέωσε και ξαναδοκίμασε.');
+  await saveData({deleteId:targetId});
+  // The actual saved record is copied for manual recovery; no receipt or document deletes.
+  try{downloadTextFile('backup-diagrafis-'+String(target.studyNo||targetId).replace(/[^a-zA-Z0-9Α-Ωα-ω_-]/g,'-')+'-'+Date.now()+'.json',JSON.stringify({deletedAt:new Date().toISOString(),record:original},null,2));}catch(e){console.warn('Αντίγραφο διαγραφής:',e.message);}
+  field('recordDialog').close();currentEditingId=null;resetSearchFiles();populateYears();render();queueSearchFiles();
+  setStatus('Η εγγραφή διαγράφηκε από τον συγκεντρωτικό πίνακα. Τα έγγραφα και η βάση παραλαβών δεν διαγράφηκαν.','ok');
+ }catch(e){showRecordFormError('Δεν έγινε διαγραφή: '+e.message);setStatus('Δεν έγινε διαγραφή: '+e.message,'error');}
+ finally{recordFormBusy=false;deleteBtn.disabled=false;submit.disabled=false;}
 }
 
 function toUpperText(v){
