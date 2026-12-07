@@ -749,7 +749,7 @@ body.collaborator .study-promote{display:none!important}
       <label>Κατηγορία
         <select id="docsCategory"><option value="study">ΜΕΛΕΤΗ</option><option value="contract">ΣΥΜΒΑΣΗ</option><option value="assignment">ΔΙΑΔΙΚΑΣΙΕΣ ΑΝΑΘΕΣΗΣ</option><option value="invoice">ΤΙΜΟΛΟΓΙΑ</option><option value="minutes">ΠΡΑΚΤΙΚΑ ΠΑΡΑΛΑΒΗΣ</option><option value="receipt">ΠΑΡΑΛΑΒΕΣ / ΔΕΛΤΙΑ</option><option value="correspondence">ΑΛΛΗΛΟΓΡΑΦΙΑ</option><option value="other">ΛΟΙΠΑ</option></select>
       </label>
-      <label>Επιλογή αρχείων από τον υπολογιστή <input id="docsInput" type="file" multiple></label>
+      <label>Επιλογή αρχείων από τον υπολογιστή (έως 250 MB ανά αρχείο) <input id="docsInput" type="file" multiple></label>
       <button type="button" class="btn-green" id="docsUploadButton" onclick="uploadContractDocuments()">ΑΝΕΒΑΣΜΑ ΑΡΧΕΙΩΝ</button> <button type="button" class="btn-gray" onclick="refreshSharedDocuments()">ΑΝΑΝΕΩΣΗ ΑΡΧΕΙΩΝ</button>
     </div>
     <div id="docsMessage" style="padding:10px;font-size:12px;color:#475569" role="status"></div>
@@ -799,7 +799,7 @@ body.collaborator .study-promote{display:none!important}
         <span class="help">Το πρόγραμμα Παραλαβών θα διαβάζει αυτόματα τον υπάρχοντα πίνακα.</span>
       </label>
       <label id="excelSheetField">Φύλλο Excel<input id="fExcelSheet" value="ΣΥΜΒΑΣΗ"></label>
-      <label>Αρχείο Σύμβασης<input id="fContractFile" type="file"></label>
+      <label>Αρχείο Σύμβασης (έως 250 MB)<input id="fContractFile" type="file"></label>
     </div>
   </div>
   <div id="recordFormError" class="form-error hidden" role="alert" style="margin:0 22px 10px"></div>
@@ -1511,6 +1511,7 @@ async function ensureRecordCategoryFolder(record,type){
 }
 
 async function uploadCategoryFile(record,file,type){
+  validateDocumentSize(file);
   const folder=await ensureRecordCategoryFolder(record,type);
   const path=encPath(folder+"/"+file.name);
 
@@ -1536,6 +1537,8 @@ async function uploadCategoryFile(record,file,type){
    Οργανωμένο αρχείο εγγράφων σύμβασης – διατηρεί legacy links
    ============================================================ */
 const DOC_CATEGORIES={study:'ΜΕΛΕΤΗ',contract:'ΣΥΜΒΑΣΗ',assignment:'ΔΙΑΔΙΚΑΣΙΕΣ ΑΝΑΘΕΣΗΣ',invoice:'ΤΙΜΟΛΟΓΙΑ',minutes:'ΠΡΑΚΤΙΚΑ ΠΑΡΑΛΑΒΗΣ',receipt:'ΠΑΡΑΛΑΒΕΣ / ΔΕΛΤΙΑ',correspondence:'ΑΛΛΗΛΟΓΡΑΦΙΑ',other:'ΛΟΙΠΑ'};
+const MAX_DOCUMENT_BYTES=250_000_000; // Microsoft Graph simple upload limit, decimal MB.
+function validateDocumentSize(file){if(file.size>MAX_DOCUMENT_BYTES)throw Error(file.name+' υπερβαίνει τα 250 MB ανά αρχείο.');}
 let documentsRecordId=null, documentsBusy=false, docsReadGeneration=0;
 function contractDocuments(record){
  const out=[];
@@ -1695,7 +1698,7 @@ async function uploadContractDocuments(){
  if(!r||!files.length){msg.textContent='Επίλεξε τουλάχιστον ένα αρχείο.';return;}
  documentsBusy=true;document.getElementById('docsUploadButton').disabled=true;let done=0;
  try{
- for(const f of files)if(f.size>4*1024*1024)throw Error(f.name+' υπερβαίνει τα 4 MB.');
+ for(const f of files)validateDocumentSize(f);
  msg.textContent='Σύνδεση με SharedDocuments…';const base=await docRecordRoot(r,true);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[category]||'ΛΟΙΠΑ'),true);
  for(const f of files){msg.textContent='Μεταφόρτωση: '+f.name;const name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+f.name.replace(/[\\/:*?"<>|]/g,'_');
  const m=await (await docRequest(folder+':/'+encodeURIComponent(name)+':/content?%40microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'Content-Type':f.type||'application/octet-stream','If-None-Match':'*'},body:f})).json();done++;
@@ -2088,6 +2091,7 @@ field('recordForm').addEventListener('submit',async e=>{
  finally{recordFormBusy=false;submit.disabled=false;}
 });
 async function uploadContractFile(r,file){
+  validateDocumentSize(file);
   if(!workspaceAdmin){
    await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις δικαίωμα ανεβάσματος σύμβασης.');
    const base=await docRecordRoot(r,true),folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES.contract),true);
