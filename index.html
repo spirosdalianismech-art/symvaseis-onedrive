@@ -156,6 +156,7 @@ async function recoverLegacyContractFile(r){
 }
 
 function publicRecordKey(r){
+  if(r.parentStudyId||r.contractGroup||records.some(c=>c.parentStudyId===r.id))return "CONTRACT|"+r.id;
   return [
     Number(r.year||0),
     toUpperText(r.studyNo||"").trim(),
@@ -266,6 +267,8 @@ async function publishPublicDataImpl(){
         execution:toUpperText(primary.execution||""),
         studyBudget:Number(primary.studyBudget||0),
         contractor:toUpperText(primary.contractor||""),
+         contractGroup:toUpperText(primary.contractGroup||""),
+         parentStudyId:primary.parentStudyId||null,
         contractBudget:Number(primary.contractBudget||0),
         optionAmount:optionAmount(primary),
         balanceWithVat,
@@ -464,8 +467,8 @@ tbody tr{
 
 
 /* Τα πρόσθετα στοιχεία σύμβασης εμφανίζονται και στον πίνακα. */
-.table-wrap th:nth-child(14), .table-wrap td:nth-child(14),
-.table-wrap th:nth-child(15), .table-wrap td:nth-child(15) { min-width: 145px; max-width: 230px; overflow-wrap: anywhere; }
+.table-wrap th:nth-child(15), .table-wrap td:nth-child(15),
+.table-wrap th:nth-child(16), .table-wrap td:nth-child(16) { min-width: 145px; max-width: 230px; overflow-wrap: anywhere; }
 
 /* Ομοιόμορφη διάταξη κεφαλίδων σε δύο σειρές. */
 .table-wrap thead th {
@@ -485,9 +488,9 @@ tbody tr{
 .table-wrap tbody tr:hover { background: #eaf3ff; }
 .table-wrap tbody td { border-right: 1px solid #eef1f5; }
 .table-wrap th:nth-child(7), .table-wrap td:nth-child(7),
-.table-wrap th:nth-child(9), .table-wrap td:nth-child(9),
-.table-wrap th:nth-child(10), .table-wrap td:nth-child(10) { min-width: 125px; }
-.table-wrap th:nth-child(12), .table-wrap td:nth-child(12) { min-width: 72px; }
+.table-wrap th:nth-child(10), .table-wrap td:nth-child(10),
+.table-wrap th:nth-child(11), .table-wrap td:nth-child(11) { min-width: 125px; }
+.table-wrap th:nth-child(13), .table-wrap td:nth-child(13) { min-width: 72px; }
 
 /* ΠΛΗΡΕΣ ΠΛΑΤΟΣ ΟΘΟΝΗΣ — ΚΕΝΤΡΙΚΟΣ ΠΙΝΑΚΑΣ ΣΥΜΒΑΣΕΩΝ */
 @media screen {
@@ -540,7 +543,7 @@ tbody tr{
 .table-wrap thead th.budget-heading span,
 .table-wrap thead th.contractor-heading span { display: inline-block; font-weight: 700; }
 .table-wrap th:nth-child(7), .table-wrap td:nth-child(7),
-.table-wrap th:nth-child(9), .table-wrap td:nth-child(9) {
+.table-wrap th:nth-child(10), .table-wrap td:nth-child(10) {
   min-width: 153px !important;
   width: 153px;
 }
@@ -556,7 +559,7 @@ tbody tr{
   font-weight: 600;
 }
 .table-wrap tbody td:nth-child(7),
-.table-wrap tbody td:nth-child(9) { text-align: right; }
+.table-wrap tbody td:nth-child(10) { text-align: right; }
 
 /* ΚΕΝΤΡΙΚΗ ΣΤΟΙΧΙΣΗ: ΑΠΟ «ΤΡΟΠΟΣ ΕΚΤΕΛΕΣΗΣ» ΕΩΣ ΤΕΛΟΣ */
 .table-wrap thead th:nth-child(n+6),
@@ -656,6 +659,13 @@ body.collaborator .study-promote{display:none!important}
 body.collaborator .docs-toolbar label,body.collaborator #docsUploadButton,body.collaborator [data-edit-study],body.collaborator #recordDialog,body.collaborator .file-remove{display:none!important}
 body.collaborator .docs-toolbar{justify-content:flex-end}
 </style>
+<style>
+.actions [data-add-contract],.actions [data-parent-docs],.actions [data-link-contract]{grid-column:1/-1;white-space:normal}
+body:not(.studies-view) #contractsTable .group-heading,body:not(.studies-view) #contractsTable .contract-group-cell{min-width:105px;max-width:180px;white-space:normal;overflow-wrap:anywhere}
+.contract-group-cell{color:#17365d;font-weight:700}
+body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{display:none!important}
+#linkContractDialog select{width:100%;max-width:100%;text-transform:none}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -726,6 +736,7 @@ body.collaborator .docs-toolbar{justify-content:flex-end}
           <th>ΤΡΟΠΟΣ<br>ΑΝΑΘΕΣΗΣ</th>
           <th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br><span>ΜΕΛΕΤΗΣ</span></th>
           <th class="contractor-heading">ΑΝΑΔΟΧΟΣ<br><span>/ ΕΤΑΙΡΕΙΑ</span></th>
+          <th class="group-heading">ΟΜΑΔΑ<br>ΜΕΛΕΤΗΣ</th>
           <th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br><span>ΣΥΜΒΑΣΗΣ</span></th>
           <th class="num">ΠΟΣΟ<br>ΠΡΟΑΙΡΕΣΗΣ</th>
           <th class="num">ΥΠΟΛΟΙΠΟ<br>ΜΕ ΦΠΑ</th>
@@ -760,6 +771,23 @@ body.collaborator .docs-toolbar{justify-content:flex-end}
     <div id="docsFolders" class="docs-folders"></div>
   </div>
 </dialog>
+<dialog id="linkContractDialog">
+ <form id="linkContractForm">
+  <div class="dialog-head"><h2>ΣΥΝΔΕΣΗ ΥΠΑΡΧΟΥΣΑΣ ΣΥΜΒΑΣΗΣ</h2><button type="button" class="btn-gray" onclick="closeLinkContract()">✕</button></div>
+  <div class="dialog-body">
+   <p id="linkSourceInfo"></p>
+   <p>Επίλεξε την κύρια μελέτη στην οποία ανήκει η συγκεκριμένη σύμβαση. Τα αναγνωριστικά, ποσά, έγγραφα και παραλαβές των συμβάσεων δεν αλλάζουν. Τα κοινά στοιχεία μελέτης θα προέρχονται από την επιλεγμένη κύρια μελέτη.</p>
+   <div class="form-grid">
+    <label class="wide">ΚΥΡΙΑ ΜΕΛΕΤΗ<select id="linkStudyRoot" required onchange="updateLinkRootGroup()"></select></label>
+    <label class="wide">ΟΜΑΔΑ ΤΗΣ ΣΥΜΒΑΣΗΣ ΠΟΥ ΣΥΝΔΕΕΤΑΙ<input id="linkSourceGroup" type="text" placeholder="π.χ. ΟΜΑΔΑ 2" required></label>
+    <label class="wide hidden" id="linkRootGroupLabel">ΟΜΑΔΑ ΤΗΣ ΥΠΑΡΧΟΥΣΑΣ ΣΥΜΒΑΣΗΣ ΤΗΣ ΚΥΡΙΑΣ ΜΕΛΕΤΗΣ<input id="linkRootGroup" type="text" placeholder="π.χ. ΟΜΑΔΑ 1"></label>
+   </div>
+   <p id="linkCompareInfo" style="white-space:pre-wrap;color:#475569"></p>
+   <p id="linkContractError" role="alert" style="color:#991b1b;white-space:pre-wrap"></p>
+  </div>
+  <div class="dialog-actions"><button type="button" class="btn-gray" onclick="closeLinkContract()">ΑΚΥΡΩΣΗ</button><button type="submit" class="btn-green">ΣΥΝΔΕΣΗ</button></div>
+ </form>
+</dialog>
 <dialog id="recordDialog">
 <form id="recordForm">
   <div class="dialog-head"><h2 id="dialogTitle">Νέα εγγραφή</h2><button type="button" class="btn-gray" onclick="closeDialog()">✕</button></div>
@@ -789,6 +817,7 @@ body.collaborator .docs-toolbar{justify-content:flex-end}
       </select></label>
       <label class="wide">Τίτλος Μελέτης<input id="fTitle" required></label>
       <label>Προϋπολογισμός Μελέτης<input id="fStudyBudget" type="text" inputmode="decimal" placeholder="0,00 €"></label>
+      <label>Ομάδα / Τμήμα σύμβασης<input id="fContractGroup" placeholder="π.χ. ΟΜΑΔΑ Α ή ΟΜΑΔΕΣ 1, 2"></label>
       <label>Ανάδοχος / Εταιρεία<input id="fContractor"></label>
       <label>Προϋπολογισμός Σύμβασης<input id="fContractBudget" type="text" inputmode="decimal" placeholder="0,00 €"></label>
       <label>Ποσό ενεργοποιημένης προαίρεσης (με ΦΠΑ)
@@ -963,7 +992,7 @@ function sharedRecordKey(record){return String(record.id).replace(/[^a-zA-Z0-9_-
 function sharedRecordSuffix(record){return ' -- ID-'+sharedRecordKey(record);}
 function sharedRecordFolder(record){
  const clean=s=>String(s||'').normalize('NFC').replace(/[\\/:*?"<>|#%\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().replace(/\.+$/,'').trim();
- const head=clean(record.studyNo||'ΣΥΜΒΑΣΗ')+(record.year?' - '+clean(record.year):'');
+ const head=clean(record.studyNo||'ΣΥΜΒΑΣΗ')+(record.year?' - '+clean(record.year):'')+(record.contractGroup?' - '+clean(record.contractGroup):'');
  const suffix=sharedRecordSuffix(record);
  return (head+' - '+(clean(record.title)||clean(record.contractor)||'ΣΥΜΒΑΣΗ')).slice(0,Math.max(30,180-suffix.length)).replace(/[ .]+$/,'')+suffix;
 }
@@ -1168,6 +1197,12 @@ function mergeIndexChanges(base,local,remote){
   for(const [id,v] of after)if(!before.has(id)){
     if(cloud.has(id)&&!sameSync(cloud.get(id),v))throw Error("Σύγκρουση αναγνωριστικού νέας εγγραφής.");
     cloud.set(id,copyRecords(v));
+  }
+  // Copy only common study fields from the authoritative parent after merging concurrent changes.
+  for(const r of cloud.values())if(r.parentStudyId){
+    const root=cloud.get(r.parentStudyId);
+    if(!root||root.parentStudyId)throw Error('Η κύρια μελέτη λείπει ή έχει αλλάξει. Δεν έγινε αποθήκευση.');
+    for(const k of STUDY_FIELDS){if(Object.hasOwn(root,k))r[k]=copyRecords(root[k]);else delete r[k];}
   }
   return [...cloud.values()];
 }
@@ -1570,7 +1605,7 @@ function drawContractDocuments(){
 async function openContractDocuments(recordId){
  const r=records.find(x=>x.id===recordId);if(!r)return;
  documentsRecordId=recordId;sharedDisplayed=[];displayedDocs=[];
- document.getElementById('docsTitle').textContent='ΑΡΧΕΙΑ — '+(r.studyNo||'')+' — '+(r.contractor||r.title||'');
+ document.getElementById('docsTitle').textContent='ΑΡΧΕΙΑ — '+(r.studyNo||'')+' — '+(r.contractGroup?r.contractGroup+' — ':'')+(r.contractor||r.title||'');
  document.getElementById('docsMessage').textContent=!canEditIndex()?'ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ — Άνοιξε τα αρχεία στο OneDrive.':workspace()?'Κοινόχρηστος χώρος ενεργός — νέα αρχεία στο SharedDocuments.':'Δεν έχει συνδεθεί κοινόχρηστος χώρος. Πάτησε «Κοινόχρηστος φάκελος» στην κεντρική σελίδα πριν ανεβάσεις αρχεία.';
  document.getElementById('docsInput').value='';
  document.getElementById('docsCategory').value=workflowView==='studies'?'study':'contract';
@@ -1743,7 +1778,7 @@ let recordFormMode='contract', recordFormBusy=false;
 // This is read-only metadata, not a second database. No receipt or permission writes.
 let contractFilePresence=new Map(), contractFileRevisions=new Map(), contractPresenceEpoch=0, contractPresenceJob=null, contractPresenceChecked=0;
 function hasLinkedContractFile(r){return !!(r&&(r.contractFileId||r.contractFileUrl||(Array.isArray(r.documentFiles)&&r.documentFiles.some(f=>f?.category==='contract'&&(f.id||f.webUrl)))));}
-function hasRegisteredContract(r){return !!r&&(Number(r.contractBudget||0)>0||hasLinkedContractFile(r)||contractFilePresence.get(String(r.id))===true);}
+function hasRegisteredContract(r){return !!r&&(!!r.parentStudyId||Number(r.contractBudget||0)>0||hasLinkedContractFile(r)||contractFilePresence.get(String(r.id))===true);}
 function noteContractFilePresence(id,present){
  const key=String(id),before=contractFilePresence.get(key)===true;
  contractFileRevisions.set(key,(contractFileRevisions.get(key)||0)+1);contractFilePresence.set(key,present);
@@ -1786,9 +1821,79 @@ async function scanContractFilePresence(force=false){
  catch(e){if(valid()){contractPresenceChecked=Date.now();contractPresenceStatus('Δεν ολοκληρώθηκε ο έλεγχος αρχείων σύμβασης.',true);console.warn(e);}}
  finally{if(valid()){contractPresenceJob=null;render();}}
 }
+const STUDY_FIELDS=['year','studyNo','department','agency','studyAuthor','responsibleDirectorate','execution','title','studyBudget'];
+const STUDY_INPUTS=['fYear','fStudyNo','fDepartment','fAgency','fStudyAuthor','fResponsibleDirectorate','fExecution','fTitle','fStudyBudget'];
+function studyRoot(r){return records.find(x=>x.id===(r.parentStudyId||r.id))||r;}
+function studyContracts(r){const root=studyRoot(r);return records.filter(x=>(x.id===root.id||x.parentStudyId===root.id)&&hasRegisteredContract(x));}
 function recordsForWorkflow(all,view){
-  return view==='studies'?all.slice():all.filter(hasRegisteredContract);
+  return view==='studies'?all.filter(r=>!r.parentStudyId):all.filter(hasRegisteredContract);
 }
+function openAdditionalContract(x){
+ if(!recordEditorReady())return;
+ const source=records.find(r=>r.id===x);if(!source)return;
+ const root=studyRoot(source);
+ if(!studyContracts(root).length){registerContractFromStudy(root.id);return;}
+ editRecord(root.id,'additional');
+}
+function linkCandidates(source){
+ if(!source||source.parentStudyId||records.some(r=>r.parentStudyId===source.id))return [];
+ const no=searchKey(source.studyNo),dept=searchKey(source.department);
+ return records.filter(r=>r.id!==source.id&&!r.parentStudyId&&Number(r.year)===Number(source.year)&&searchKey(r.department)===dept)
+  .sort((a,b)=>Number(searchKey(b.studyNo)===no)-Number(searchKey(a.studyNo)===no)||String(a.studyNo||'').localeCompare(String(b.studyNo||''),'el',{numeric:true}));
+}
+let linkSourceId=null,linkBusy=false;
+function linkDescription(r){return [r.studyNo||'ΧΩΡΙΣ Α/Α',r.title||'',r.contractGroup||'',r.contractor||'',r.contractBudget?euro(r.contractBudget):''].filter(Boolean).join(' — ');}
+function openLinkContract(sourceId){
+ if(!recordEditorReady()||linkBusy)return;
+ const source=records.find(r=>r.id===sourceId),choices=linkCandidates(source);
+ if(!source||!hasRegisteredContract(source)||!choices.length){alert('Δεν βρέθηκε διαθέσιμη κύρια μελέτη του ίδιου έτους και τμήματος.');return;}
+ linkSourceId=sourceId;field('linkContractForm').reset();field('linkContractError').textContent='';
+ field('linkSourceInfo').textContent='ΣΥΜΒΑΣΗ ΠΡΟΣ ΣΥΝΔΕΣΗ: '+linkDescription(source);
+ const select=field('linkStudyRoot');select.replaceChildren(new Option('ΕΠΙΛΟΓΗ ΚΥΡΙΑΣ ΜΕΛΕΤΗΣ',''));
+ for(const r of choices)select.add(new Option((searchKey(r.studyNo)===searchKey(source.studyNo)?'ΙΔΙΟΣ Α/Α — ':'')+linkDescription(r),r.id));
+ field('linkSourceGroup').value=source.contractGroup||'';updateLinkRootGroup();field('linkContractDialog').showModal();
+}
+function updateLinkRootGroup(){
+ const root=records.find(r=>r.id===field('linkStudyRoot').value),source=records.find(r=>r.id===linkSourceId);
+ const need=!!root&&hasRegisteredContract(root);field('linkRootGroupLabel').classList.toggle('hidden',!need);
+ field('linkRootGroup').disabled=!need;field('linkRootGroup').required=need;field('linkRootGroup').value=need?(root.contractGroup||''):'';
+ const diffs=root&&source?STUDY_FIELDS.filter(k=>!sameSync(root[k],source[k])):[];
+ field('linkCompareInfo').textContent=root?(diffs.length?'ΠΡΟΣΟΧΗ: Διαφέρουν κοινά στοιχεία των δύο εγγραφών. Θα χρησιμοποιηθούν τα στοιχεία της κύριας μελέτης: '+linkDescription(root):'Τα κοινά στοιχεία των εγγραφών συμφωνούν.'):'';
+}
+function closeLinkContract(){if(!linkBusy)field('linkContractDialog').close();}
+function applyExistingContractLink(all,sourceId,rootId,sourceGroup,rootGroup,rootIsContract){
+ const source=all.find(r=>r.id===sourceId),root=all.find(r=>r.id===rootId);
+ if(!source||!root||sourceId===rootId||source.parentStudyId||root.parentStudyId||all.some(r=>r.parentStudyId===sourceId)||Number(source.year)!==Number(root.year)||searchKey(source.department)!==searchKey(root.department))throw Error('Μη έγκυρη σύνδεση μελέτης.');
+ if(!sourceGroup||rootIsContract&&!rootGroup)throw Error('Συμπλήρωσε τις ομάδες των συμβάσεων.');
+ // Keep every original contract ID, balance, file reference and Excel path. Preserve the old study metadata for auditing.
+ source.previousStudyFields=Object.fromEntries(STUDY_FIELDS.filter(k=>Object.hasOwn(source,k)).map(k=>[k,copyRecords(source[k])]));
+ source.parentStudyId=rootId;source.contractGroup=sourceGroup;
+ if(rootIsContract)root.contractGroup=rootGroup;
+ for(const k of STUDY_FIELDS){if(Object.hasOwn(root,k))source[k]=copyRecords(root[k]);else delete source[k];}
+ return all;
+}
+async function submitExistingContractLink(e){
+ e.preventDefault();if(!recordEditorReady()||linkBusy)return;
+ const source=records.find(r=>r.id===linkSourceId),root=records.find(r=>r.id===field('linkStudyRoot').value);
+ const sourceGroup=toUpperText(field('linkSourceGroup').value.trim()),rootGroup=toUpperText(field('linkRootGroup').value.trim()),rootIsContract=hasRegisteredContract(root);
+ const error=field('linkContractError'),submit=field('linkContractForm').querySelector('[type=submit]');error.textContent='';
+ if(!source||!root||!linkCandidates(source).some(r=>r.id===root.id)||!hasRegisteredContract(source)){error.textContent='Επίλεξε έγκυρη κύρια μελέτη.';return;}
+ if(!sourceGroup||rootIsContract&&!rootGroup){error.textContent='Συμπλήρωσε τις ομάδες.';return;}
+ if(!confirm('Να συνδεθεί η σύμβαση:\n'+linkDescription(source)+'\nΟΜΑΔΑ: '+sourceGroup+'\n\nΣΤΗ ΜΕΛΕΤΗ:\n'+linkDescription(root)+'\n\nΤα κοινά στοιχεία θα προέρχονται από την κύρια μελέτη. Δεν αλλάζουν ID, αρχεία, ποσά ή παραλαβές.'))return;
+ linkBusy=true;recordFormBusy=true;submit.disabled=true;
+ const before=copyRecords(records),generation=syncGeneration;
+ try{
+  if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις πλέον δικαίωμα επεξεργασίας.');}
+  if(generation!==syncGeneration||!sameSync(records,before))throw Error('Τα δεδομένα άλλαξαν. Κλείσε το παράθυρο και δοκίμασε ξανά.');
+  const next=applyExistingContractLink(copyRecords(before),source.id,root.id,sourceGroup,rootGroup,rootIsContract);
+  records=next;try{await saveData();}catch(err){if(sameSync(records,next))records=before;throw err;}
+  try{downloadTextFile('backup-syndesis-'+Date.now()+'.json',JSON.stringify({linkedAt:new Date().toISOString(),records:before.filter(r=>r.id===source.id||r.id===root.id)},null,2));}catch(err){console.warn('Αντίγραφο σύνδεσης:',err);}
+  field('linkContractDialog').close();resetSearchFiles();populateYears();render();queueSearchFiles();setStatus('Η σύμβαση συνδέθηκε με την κύρια μελέτη. Τα αρχεία και οι παραλαβές διατηρήθηκαν.','ok');
+ }catch(err){error.textContent='Δεν έγινε σύνδεση: '+err.message;render();}
+ finally{linkBusy=false;recordFormBusy=false;submit.disabled=false;}
+}
+function uniqueStudyBudget(list){const seen=new Set();return list.reduce((sum,r)=>{const key=r.parentStudyId||r.id;if(seen.has(key))return sum;seen.add(key);return sum+Number(studyRoot(r).studyBudget||0);},0);}
+
 function switchWorkflowView(view){
   if(view!=='studies'&&view!=='contracts')return;
   if(workflowView===view)return;
@@ -1820,12 +1925,15 @@ function searchKey(value){
 let searchFileNames=new Map(), searchScanTime=0, searchScanJob=null, searchScanVersion=0, searchScanMessage='', searchScanTimer;
 function searchQuery(){return searchKey(document.getElementById(contractSearchMode?'contractSearchInput':'searchInput').value);}
 function searchNames(r){
-  const names=[r.contractFileName,r.studyFileName,...contractDocuments(r).map(f=>f.name),...(searchFileNames.get(String(r.id))||[])];
+  const own=x=>[x.contractFileName,x.studyFileName,...contractDocuments(x).map(f=>f.name),...(searchFileNames.get(String(x.id))||[])];
+  const names=own(r);
+  if(r.parentStudyId){const root=studyRoot(r);names.push(...contractDocuments(root).filter(f=>f.category==='study').map(f=>f.name),root.studyFileName);}
+  else if(workflowView==='studies')for(const child of records.filter(x=>x.parentStudyId===r.id))names.push(...own(child));
   return [...new Map(names.filter(Boolean).map(n=>[searchKey(n),String(n)])).values()];
 }
 function searchTermsMatch(value,q){const k=searchKey(value);return q.split(/\s+/).every(term=>k.includes(term));}
 function searchAllFields(r,q){
-  return searchTermsMatch([JSON.stringify(r),hasRegisteredContract(r)?"ΕΧΕΙ ΣΥΜΒΑΣΗ":"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",statusFor(r).text,formatDateGR(r.expiry),formatDateGR(r.extensionExpiry),formatDateGR(effectiveExpiry(r)),euro(r.studyBudget),euro(r.contractBudget),euro(optionAmount(r)),euro(effectiveContractBalance(r)),daysUntil(effectiveExpiry(r)),...searchNames(r)].join(' '),q);
+  return searchTermsMatch([JSON.stringify(r),workflowView==='studies'?JSON.stringify(studyContracts(r)):"",(workflowView==='studies'?studyContracts(r).length:hasRegisteredContract(r))?"ΕΧΕΙ ΣΥΜΒΑΣΗ":"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",statusFor(r).text,formatDateGR(r.expiry),formatDateGR(r.extensionExpiry),formatDateGR(effectiveExpiry(r)),euro(r.studyBudget),euro(r.contractBudget),euro(optionAmount(r)),euro(effectiveContractBalance(r)),daysUntil(effectiveExpiry(r)),...searchNames(r)].join(' '),q);
 }
 function showSearchScanStatus(q=searchQuery()){
   const msg=document.getElementById('searchFilesStatus'),btn=document.getElementById('searchFilesRefresh');
@@ -1959,14 +2067,14 @@ function render(){
     const y=String(b.studyNo??"").trim();
     if(!x)return y?1:0;
     if(!y)return -1;
-    return studyNoCollator.compare(x,y);
+    return studyNoCollator.compare(x,y)||studyNoCollator.compare(String(a.contractGroup||""),String(b.contractGroup||""));
   });
   document.getElementById("countCard").textContent=list.length;
-  document.getElementById("studyCard").textContent=euro(list.reduce((s,r)=>s+Number(r.studyBudget||0),0));
+  document.getElementById("studyCard").textContent=euro(uniqueStudyBudget(list));
   document.getElementById("contractCard").textContent=euro(list.reduce((s,r)=>s+Number(r.contractBudget||0),0));
   document.getElementById("balanceCard").textContent=euro(list.reduce((s,r)=>s+effectiveContractBalance(r),0));
   const body=document.getElementById("contractsBody");body.innerHTML="";const rowsFragment=document.createDocumentFragment();
-  if(!list.length){body.innerHTML='<tr><td colspan="'+(studies?10:16)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
+  if(!list.length){body.innerHTML='<tr><td colspan="'+(studies?10:17)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
   for(const r of list){
     const st=statusFor(r),expiry=effectiveExpiry(r),days=expiry?daysUntil(expiry):"",bal=effectiveContractBalance(r);
     const tr=document.createElement("tr");
@@ -1979,16 +2087,18 @@ function render(){
     const fileHits=q?searchNames(r).filter(n=>searchTermsMatch(n,q)):[];
     const hitsHTML=fileHits.length?`<div style="font-size:11px;color:#1d4ed8;margin-top:5px;overflow-wrap:anywhere">${fileHits.map(n=>'📄 '+esc(n)).join('<br>')}</div>`:'';
     if(studies){
+      const count=studyContracts(r).length;
       tr.innerHTML=`<td><div class="actions">
         <button class="btn-blue" data-edit-study>✎</button>
         <button class="contract-docs-launch" data-study-docs>📁 ΑΡΧΕΙΑ</button>
-        ${hasContract?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΗ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
+        ${count?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΕΙΣ ('+count+')</button><button class="btn-green study-promote" data-add-contract>+ ΣΥΜΒΑΣΗ / ΟΜΑΔΑ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
       </div></td>
       <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
-      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td>${esc(toUpperText(r.responsibleDirectorate||""))}</td><td><span class="badge ${hasContract?'active':'no-contract'}">${hasContract?'ΕΧΕΙ ΣΥΜΒΑΣΗ':'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
+      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td>${esc(toUpperText(r.responsibleDirectorate||""))}</td><td><span class="badge ${count?'active':'no-contract'}">${count?'ΣΥΜΒΑΣΕΙΣ: '+count:'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
       const edit=tr.querySelector('[data-edit-study]');edit.hidden=!canEditIndex();edit.addEventListener('click',()=>editRecord(r.id,'study'));
       tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
       tr.querySelector('[data-promote-study]')?.addEventListener('click',()=>registerContractFromStudy(r.id));
+      tr.querySelector('[data-add-contract]')?.addEventListener('click',()=>openAdditionalContract(r.id));
       tr.querySelector('[data-view-contract]')?.addEventListener('click',()=>{switchWorkflowView('contracts');document.getElementById('yearFilter').value=String(r.year);document.querySelectorAll('.deptCheck').forEach(el=>el.checked=true);render();});
       rowsFragment.appendChild(tr);continue;
     }
@@ -1997,13 +2107,19 @@ function render(){
         <button class="btn-blue" onclick="editRecord('${r.id}')">✎</button>
         ${hasAmount?`<button class="btn-purple" onclick="openParalaves('${r.id}')">ΠΑΡΑΛΑΒΕΣ</button>`:`<button class="btn-gray" disabled title="Συμπλήρωσε πρώτα το ποσό σύμβασης">ΠΑΡΑΛΑΒΕΣ</button>`}
         <button class="contract-docs-launch" onclick="openContractDocuments('${r.id}')">📁 ΑΡΧΕΙΑ</button>
+        ${r.parentStudyId?'<button class="btn-gray" data-parent-docs>📁 ΜΕΛΕΤΗ</button>':''}
+        ${canEditIndex()?'<button class="btn-green study-promote" data-add-contract>+ ΟΜΑΔΑ</button>':''}
+        ${canEditIndex()&&!r.parentStudyId&&!records.some(x=>x.parentStudyId===r.id)?'<button class="btn-gray" data-link-contract>ΣΥΝΔΕΣΗ ΜΕ ΜΕΛΕΤΗ</button>':''}
       </div></td>
       <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
-      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
+      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="contract-group-cell">${esc(r.contractGroup||"—")}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
       <td class="num">${hasAmount||optionAmount(r)>0?euro(optionAmount(r)):"—"}</td><td class="num"><strong>${hasAmount?euro(bal):"—"}</strong></td><td title="${r.extensionExpiry ? "ΠΑΡΑΤΑΣΗ ΑΠΟ " + (r.expiry ? formatDateGR(r.expiry) : "—") : "ΑΡΧΙΚΗ ΛΗΞΗ"}">${expiry ? esc(formatDateGR(expiry)) + (r.extensionExpiry ? "<div style=\"font-size:10px;color:#64748b\">ΠΑΡΑΤΑΣΗ</div>" : "") : ""}</td><td class="center">${days===null?"":days}</td>
       <td><span class="badge ${st.cls}">${st.text}</span></td>
        <td>${esc(toUpperText(r.studyAuthor||""))}</td>
        <td>${esc(toUpperText(r.responsibleDirectorate||""))}</td>`;
+    tr.querySelector('[data-add-contract]')?.addEventListener('click',()=>openAdditionalContract(r.id));
+    tr.querySelector('[data-parent-docs]')?.addEventListener('click',()=>{openContractDocuments(r.parentStudyId);document.getElementById('docsCategory').value='study';});
+    tr.querySelector('[data-link-contract]')?.addEventListener('click',()=>openLinkContract(r.id));
     rowsFragment.appendChild(tr)
   }
   body.appendChild(rowsFragment);
@@ -2011,7 +2127,7 @@ function render(){
 function openParalaves(contractId=""){window.location.href="paralaves.html"+(contractId?`?contractId=${encodeURIComponent(contractId)}`:"")}
 function setExcelFieldsVisible(visible){for(const key of ["excelPathField","excelSheetField"])document.getElementById(key).classList.toggle("hidden",!visible);}
 function field(k){return document.getElementById(k);}
-const contractFormFields=['fContractor','fContractBudget','fOptionAmount','fExpiry','fExtensionExpiry','fVat','fContractFile'];
+const contractFormFields=['fContractGroup','fContractor','fContractBudget','fOptionAmount','fExpiry','fExtensionExpiry','fVat','fContractFile'];
 function showRecordFormError(message=''){
  const el=field('recordFormError');el.textContent=message;el.classList.toggle('hidden',!message);
 }
@@ -2021,6 +2137,8 @@ function setExecutionSelection(value=''){
 }
 function configureRecordForm(mode,existing){
  recordFormMode=mode;const study=mode==='study';
+ for(const k of STUDY_INPUTS)field(k).disabled=false;
+ field('fContractGroup').required=mode==='additional';
  for(const name of contractFormFields){const input=field(name);input.closest('label').classList.toggle('hidden',study);input.disabled=study;}
  setExcelFieldsVisible(workspaceAdmin&&!study && (!!existing||mode==='promote'));
  field('fExcelPath').disabled=study||!workspaceAdmin;field('fExcelSheet').disabled=study||!workspaceAdmin;
@@ -2047,16 +2165,23 @@ function editRecord(x,mode='contract'){
  if(mode==='promote'&&hasRegisteredContract(r)){alert('Η μελέτη έχει ήδη σύμβαση. Άνοιξε τη σύμβαση για επεξεργασία.');return;}
  if(mode==='contract'&&!hasRegisteredContract(r))mode='promote';
  currentEditingId=x;field('recordForm').reset();configureRecordForm(mode,true);
- field('dialogTitle').textContent=mode==='study'?'Επεξεργασία μελέτης':mode==='promote'?'Καταχώριση σύμβασης από μελέτη':'Επεξεργασία σύμβασης';
- const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:r.studyNo||'',fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
+ field('dialogTitle').textContent=mode==='additional'?'Νέα σύμβαση / ομάδα της ίδιας μελέτης':mode==='study'?'Επεξεργασία μελέτης':mode==='promote'?'Καταχώριση σύμβασης από μελέτη':'Επεξεργασία σύμβασης';
+ const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:r.studyNo||'',fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractGroup:r.contractGroup||'',fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
  Object.entries(vals).forEach(([k,v])=>{if(k==='fExecution')setExecutionSelection(v);else field(k).value=v;});
+ if(mode==='additional'){
+   for(const k of ['fContractGroup','fContractor','fContractBudget','fOptionAmount','fExpiry','fExtensionExpiry','fExcelPath'])field(k).value='';
+   field('fVat').value='24';field('fExcelSheet').value='ΣΥΜΒΑΣΗ';
+ }
+ if(mode==='additional'||r.parentStudyId){for(const k of STUDY_INPUTS)field(k).disabled=true;}
  // The same protected deletion is available from either view of a saved record.
- field('deleteBtn').classList.toggle('hidden',mode==='promote'||!canEditIndex());
+ field('deleteBtn').classList.toggle('hidden',mode==='promote'||mode==='additional'||!canEditIndex());
  field('recordDialog').showModal();
 }
 function registerContractFromStudy(x){editRecord(x,'promote');}
 function closeDialog(){if(!recordFormBusy)field('recordDialog').close();}
 field('recordDialog').addEventListener('cancel',e=>{if(recordFormBusy)e.preventDefault();});
+field('linkContractForm').addEventListener('submit',submitExistingContractLink);
+field('linkContractDialog').addEventListener('cancel',e=>{if(linkBusy)e.preventDefault();});
 field('recordForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!canEditIndex()||syncBusy||recordFormBusy||syncBase===null)return;
  showRecordFormError();recordFormBusy=true;
@@ -2066,15 +2191,19 @@ field('recordForm').addEventListener('submit',async e=>{
    const old=existingId?records.find(x=>x.id===existingId):null;
    if(existingId&&!old)throw Error('Η εγγραφή δεν υπάρχει πλέον. Κλείσε τη φόρμα και ανανέωσε.');
    if(mode==='promote'&&hasRegisteredContract(old))throw Error('Η σύμβαση έχει ήδη καταχωριστεί.');
-   const r=old?copyRecords(old):{id:id()};
+   const additional=mode==='additional';
+   if(additional&&(!old||old.parentStudyId||!studyContracts(old).length))throw Error('Η κύρια μελέτη δεν έχει ακόμη πρώτη σύμβαση.');
+   const r=additional?{id:id(),parentStudyId:old.id}:old?copyRecords(old):{id:id()};
    const text=k=>toUpperText(field(k).value.trim());
    Object.assign(r,{year:Number(field('fYear').value),studyNo:text('fStudyNo'),department:text('fDepartment'),agency:text('fAgency'),studyAuthor:text('fStudyAuthor'),responsibleDirectorate:text('fResponsibleDirectorate'),execution:text('fExecution'),title:text('fTitle'),studyBudget:parseEuroInput(field('fStudyBudget').value)});
    if(!r.title||!r.department||!Number.isInteger(r.year)||r.year<1900||r.year>2200||r.studyBudget<0)throw Error('Έλεγξε τον τίτλο, το τμήμα, το έτος και τον προϋπολογισμό μελέτης.');
    if(mode==='study'){
      if(!old)Object.assign(r,{contractor:'',contractBudget:0,optionAmount:0,expiry:'',extensionExpiry:'',vat:24,excelPath:'',excelSheet:'ΣΥΜΒΑΣΗ'});
    }else{
+     r.contractGroup=text('fContractGroup');
+     if(additional&&!r.contractGroup)throw Error('Συμπλήρωσε την ομάδα της νέας σύμβασης.');
      r.contractor=text('fContractor');r.contractBudget=parseEuroInput(field('fContractBudget').value);
-     if(!Number.isFinite(r.contractBudget)||r.contractBudget<0||(!r.contractBudget&&!(old&&hasRegisteredContract(old)&&!(Number(old.contractBudget||0)>0))))throw Error('Καταχώρισε θετικό ποσό σύμβασης με ΦΠΑ.');
+     if(!Number.isFinite(r.contractBudget)||r.contractBudget<0||(!r.contractBudget&&!additional&&!(old&&hasRegisteredContract(old)&&!(Number(old.contractBudget||0)>0))))throw Error('Καταχώρισε θετικό ποσό σύμβασης με ΦΠΑ.');
      if((!old||mode==='promote')&&!r.contractor)throw Error('Καταχώρισε τον ανάδοχο της σύμβασης.');
      const optionRaw=field('fOptionAmount').value.trim(),optionValue=parseEuroInput(optionRaw);
      if(optionRaw&&(!Number.isFinite(optionValue)||optionValue<0||!/[0-9]/.test(optionRaw)))throw Error('Μη έγκυρο ποσό προαίρεσης.');
@@ -2087,7 +2216,7 @@ field('recordForm').addEventListener('submit',async e=>{
      const file=field('fContractFile').files[0];if(file){const uploadedContract=await uploadContractFile(r,file);r.contractFileUrl=uploadedContract.webUrl;r.contractFileId=uploadedContract.id;r.contractFileName=toUpperText(uploadedContract.name||file.name);}
    }
    // Commit only after input validation and any requested file upload. Same record ID, no duplicates.
-   if(existingId){const pos=records.findIndex(x=>x.id===existingId);if(pos<0)throw Error('Η εγγραφή δεν υπάρχει πλέον.');records[pos]=r;}else records.push(r);
+   if(existingId&&!additional){const pos=records.findIndex(x=>x.id===existingId);if(pos<0)throw Error('Η εγγραφή δεν υπάρχει πλέον.');records[pos]=r;}else records.push(r);
    await saveData();
    populateYears();field('yearFilter').value=String(r.year);
    const nextView=mode==='study'?'studies':'contracts';workflowView=nextView;activeContractsOnly=false;closeContractSearch();field('searchInput').value='';
@@ -2099,8 +2228,8 @@ field('recordForm').addEventListener('submit',async e=>{
 });
 async function uploadContractFile(r,file){
   validateDocumentSize(file);
-  if(!workspaceAdmin){
-   await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις δικαίωμα ανεβάσματος σύμβασης.');
+  if(!workspaceAdmin||r.parentStudyId){
+   if(!workspaceAdmin){await refreshIndexEditorRole();if(!indexEditor)throw Error('Δεν έχεις δικαίωμα ανεβάσματος σύμβασης.');}
    const base=await docRecordRoot(r,true),folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES.contract),true);
    const name=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+file.name.replace(/[\\/:*?"<>|]/g,'_');
    const m=await (await docRequest(folder+':/'+encodeURIComponent(name)+':/content?%40microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream','If-None-Match':'*'},body:file})).json();return {...m,name:file.name};
@@ -2160,8 +2289,9 @@ async function configureDeletionPin(){
  finally{deletionPinConfigBusy=false;}
 }
 async function deleteCurrentRecord(){
- if(!canEditIndex()||syncBase===null||syncBusy||recordFormBusy||!currentEditingId||recordFormMode==='promote'||deletionPinConfigBusy)return;
+ if(!canEditIndex()||syncBase===null||syncBusy||recordFormBusy||!currentEditingId||(recordFormMode==='promote'||recordFormMode==='additional')||deletionPinConfigBusy)return;
  const target=records.find(x=>x.id===currentEditingId);if(!target)return;
+ if(records.some(x=>x.parentStudyId===target.id)){alert('Η κύρια μελέτη έχει πρόσθετες συμβάσεις. Δεν επιτρέπεται η διαγραφή της όσο υπάρχουν συνδεδεμένες συμβάσεις.');return;}
  const original=copyRecords(target), targetId=target.id;
  const deleteBtn=field('deleteBtn'), submit=field('recordForm').querySelector('button[type="submit"]');
  recordFormBusy=true;deleteBtn.disabled=true;submit.disabled=true;showRecordFormError();
@@ -2175,7 +2305,7 @@ async function deleteCurrentRecord(){
   const linked=p.contracts.some(l=>l.contractId===targetId&&(l.items?.length||l.receipts?.length));
   if(linked&&!workspaceAdmin)throw Error('Η σύμβαση έχει υλικά ή παραλαβές. Μόνο ο ιδιοκτήτης μπορεί να τη διαγράψει.');
   const description='Α/Α: '+(target.studyNo||'—')+' | ΕΤΟΣ: '+(target.year||'—')+'\n'+(target.title||'');
-  const warning='Η κοινή εγγραφή θα αφαιρεθεί από τις ΜΕΛΕΤΕΣ και, αν υπάρχει, από τις ΣΥΜΒΑΣΕΙΣ. Τα αρχεία του OneDrive δεν διαγράφονται.';
+  const warning=target.parentStudyId?'Θα αφαιρεθεί μόνο η συγκεκριμένη πρόσθετη σύμβαση / ομάδα. Η μελέτη και οι άλλες συμβάσεις διατηρούνται. Τα αρχεία δεν διαγράφονται.':'Η κοινή εγγραφή θα αφαιρεθεί από τις ΜΕΛΕΤΕΣ και, αν υπάρχει, από τις ΣΥΜΒΑΣΕΙΣ. Τα αρχεία του OneDrive δεν διαγράφονται.';
   const receiptsWarning=linked?'\n\nΠΡΟΣΟΧΗ: Υπάρχουν υλικά ή παραλαβές. Η βάση παραλαβών δεν θα τροποποιηθεί και μπορεί να πάψει να εμφανίζει τη συγκεκριμένη σύμβαση.':' '; 
   if(!confirm('ΟΡΙΣΤΙΚΗ ΔΙΑΓΡΑΦΗ ΕΓΓΡΑΦΗΣ;\n\n'+description+'\n\n'+warning+receiptsWarning+'\n\nΘέλεις να συνεχίσεις;'))return;
   const freshConfig=await readDeletionPin();if(!freshConfig||freshConfig.salt!==config.salt||freshConfig.hash!==config.hash)throw Error('Ο κωδικός άλλαξε. Επανάλαβε τη διαδικασία.');
@@ -2204,7 +2334,7 @@ function enableUppercaseInputs(){
 }
 
 function normalizeRecordText(record){
-  const fields=["studyNo","department","agency","studyAuthor","responsibleDirectorate","execution","title","contractor","excelSheet"];
+  const fields=["studyNo","department","agency","studyAuthor","responsibleDirectorate","execution","title","contractor","contractGroup","excelSheet"];
   let changed=false;
   for(const f of fields){
     if(record[f]!==undefined && record[f]!==null){
