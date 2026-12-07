@@ -373,7 +373,7 @@ dialog{width:min(920px,96vw);border:0;border-radius:14px;padding:0;box-shadow:0 
   @page{size:landscape;margin:8mm}
 }
 
-input[type="text"], textarea, select {
+input:not([type]), input[type="text"], input[type="search"], textarea, select {
   text-transform: uppercase;
 }
 
@@ -666,6 +666,7 @@ body:not(.studies-view) #contractsTable .group-heading,body:not(.studies-view) #
 body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{display:none!important}
 #linkContractDialog select{width:100%;max-width:100%;text-transform:none}
 </style>
+<style>#fExcelPath{text-transform:none} #contractsTable tbody td{text-transform:uppercase}</style>
 </head>
 <body class="collaborator">
 <header>
@@ -2114,7 +2115,7 @@ function render(){
         ${canEditIndex()&&!r.parentStudyId&&!records.some(x=>x.parentStudyId===r.id)?'<button class="btn-gray" data-link-contract>ΣΥΝΔΕΣΗ ΜΕ ΜΕΛΕΤΗ</button>':''}
       </div></td>
       <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
-      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="contract-group-cell">${esc(r.contractGroup||"—")}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
+      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="contract-group-cell">${esc(toUpperText(r.contractGroup||"—"))}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
       <td class="num">${hasAmount||optionAmount(r)>0?euro(optionAmount(r)):"—"}</td><td class="num"><strong>${hasAmount?euro(bal):"—"}</strong></td><td title="${r.extensionExpiry ? "ΠΑΡΑΤΑΣΗ ΑΠΟ " + (r.expiry ? formatDateGR(r.expiry) : "—") : "ΑΡΧΙΚΗ ΛΗΞΗ"}">${expiry ? esc(formatDateGR(expiry)) + (r.extensionExpiry ? "<div style=\"font-size:10px;color:#64748b\">ΠΑΡΑΤΑΣΗ</div>" : "") : ""}</td><td class="center">${days===null?"":days}</td>
       <td><span class="badge ${st.cls}">${st.text}</span></td>
        <td>${esc(toUpperText(r.studyAuthor||""))}</td>
@@ -2325,7 +2326,7 @@ function toUpperText(v){
   return String(v ?? "").toLocaleUpperCase("el-GR");
 }
 function enableUppercaseInputs(){
-  document.querySelectorAll('input[type="text"], textarea').forEach(el=>{
+  document.querySelectorAll('input:not([type]):not(#fExcelPath), input[type="text"]:not(#fExcelPath), input[type="search"], textarea').forEach(el=>{
     el.addEventListener("input",()=>{
       const start=el.selectionStart, end=el.selectionEnd;
       el.value=toUpperText(el.value);
