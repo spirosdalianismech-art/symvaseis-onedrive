@@ -652,7 +652,10 @@ body.collaborator .study-promote{display:none!important}
 .form-error{color:#991b1b;background:#fef2f2;padding:10px;border-radius:6px;margin-top:12px;white-space:pre-wrap}
 @media print{body.studies-view #contractsTable{min-width:0!important}body.studies-view #contractsTable th,body.studies-view #contractsTable td{min-width:0!important}}
 </style>
-<style>body:not(.workspace-owner) .owner-only{display:none!important}</style>
+<style>body:not(.workspace-owner) .owner-only{display:none!important}
+body.collaborator .docs-toolbar label,body.collaborator #docsUploadButton,body.collaborator [data-edit-study],body.collaborator #recordDialog,body.collaborator .file-remove{display:none!important}
+body.collaborator .docs-toolbar{justify-content:flex-end}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -839,6 +842,7 @@ function routeWorkspace(url){
  return url;
 }
 async function workspaceRequest(url, options={}){
+ if(!/^(GET|HEAD)$/i.test(options.method||"GET"))throw Error("Η σύνδεση χώρου επιτρέπει μόνο ανάγνωση.");
  const tok=await getToken();
  if(!url.startsWith(GROOT+'/'))throw Error('Μη έγκυρη διεύθυνση Graph.');
  const r=await fetch(url,{...options,cache:'no-store',headers:{...options.headers,Authorization:'Bearer '+tok}});
@@ -918,7 +922,7 @@ function updateIndexRoleUI(){
  document.body.classList.toggle('workspace-owner',workspaceAdmin);
  document.body.classList.toggle('collaborator',!canEditIndex());
  const info=document.getElementById('indexRoleInfo');
- if(info)info.textContent=workspaceAdmin?'ΡΟΛΟΣ: ΔΙΑΧΕΙΡΙΣΤΗΣ'+(editorEmail?' | ΥΠΕΥΘΥΝΟΣ: '+editorEmail:' | Δεν έχει οριστεί υπεύθυνος.'):indexEditor?'ΡΟΛΟΣ: ΥΠΕΥΘΥΝΟΣ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ — ΠΑΡΑΛΑΒΕΣ ΜΟΝΟ ΠΡΟΒΟΛΗ':'ΡΟΛΟΣ: ΣΥΝΕΡΓΑΤΗΣ — ΠΡΟΒΟΛΗ ΚΑΙ ΑΝΕΒΑΣΜΑ ΕΓΓΡΑΦΩΝ';
+ if(info)info.textContent=workspaceAdmin?'ΡΟΛΟΣ: ΔΙΑΧΕΙΡΙΣΤΗΣ'+(editorEmail?' | ΥΠΕΥΘΥΝΟΣ: '+editorEmail:' | Δεν έχει οριστεί υπεύθυνος.'):indexEditor?'ΡΟΛΟΣ: ΥΠΕΥΘΥΝΟΣ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ — ΠΑΡΑΛΑΒΕΣ ΜΟΝΟ ΠΡΟΒΟΛΗ':'ΡΟΛΟΣ: ΣΥΝΕΡΓΑΤΗΣ — ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ ΑΡΧΕΙΩΝ';
 }
 async function readIndexEditor(){
  const r=await graph(editorRoleURL()+':/content');
@@ -1567,7 +1571,7 @@ async function openContractDocuments(recordId){
  const r=records.find(x=>x.id===recordId);if(!r)return;
  documentsRecordId=recordId;sharedDisplayed=[];displayedDocs=[];
  document.getElementById('docsTitle').textContent='ΑΡΧΕΙΑ — '+(r.studyNo||'')+' — '+(r.contractor||r.title||'');
- document.getElementById('docsMessage').textContent=workspace()?'Κοινόχρηστος χώρος ενεργός — νέα αρχεία στο SharedDocuments.':'Δεν έχει συνδεθεί κοινόχρηστος χώρος. Πάτησε «Κοινόχρηστος φάκελος» στην κεντρική σελίδα πριν ανεβάσεις αρχεία.';
+ document.getElementById('docsMessage').textContent=!canEditIndex()?'ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ — Άνοιξε τα αρχεία στο OneDrive.':workspace()?'Κοινόχρηστος χώρος ενεργός — νέα αρχεία στο SharedDocuments.':'Δεν έχει συνδεθεί κοινόχρηστος χώρος. Πάτησε «Κοινόχρηστος φάκελος» στην κεντρική σελίδα πριν ανεβάσεις αρχεία.';
  document.getElementById('docsInput').value='';
  document.getElementById('docsCategory').value=workflowView==='studies'?'study':'contract';
  drawContractDocuments();document.getElementById('docsDialog').showModal();
@@ -1597,7 +1601,7 @@ let sharedDisplayed=[];
 let displayedDocs=[];
 async function docRequest(url,opt={}){
  const method=(opt.method||"GET").toUpperCase();
- if(!canEditIndex() && (!workspace() || !["GET","HEAD","POST","PUT"].includes(method)))throw Error("Δεν επιτρέπεται η ενέργεια σε συνεργάτη.");
+ if(!["GET","HEAD"].includes(method) && !canEditIndex())throw Error("Μόνο προβολή και λήψη αρχείων — δεν επιτρέπεται τροποποίηση.");
  const tok=await getToken();
  const r=await fetch(url,{...opt,cache:'no-store',headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});
  if(!r.ok){let detail='';try{detail=(await r.json()).error?.message||'';}catch{}throw Object.assign(Error('OneDrive HTTP '+r.status+' — '+detail),{status:r.status});}
@@ -1689,11 +1693,13 @@ async function refreshSharedDocuments(){
  const r=records.find(x=>x.id===documentsRecordId);if(!r)return;
  const generation=++docsReadGeneration;const current=()=>generation===docsReadGeneration&&documentsRecordId===r.id&&document.getElementById('docsDialog').open;
  const msg=document.getElementById('docsMessage');msg.textContent='Ανάγνωση κοινόχρηστων αρχείων…';
- try{const base=await docRecordRoot(r);if(!current())return false;const out=[];if(base){const folders=(await docChildren(base)).filter(f=>f.folder);for(let i=0;i<folders.length;i+=4){if(!current())return false;const batch=await Promise.all(folders.slice(i,i+4).map(async folder=>{const cat=Object.keys(DOC_CATEGORIES).find(k=>sharedCategoryFolder(DOC_CATEGORIES[k])===folder.name)||'other';return (await docChildren(driveItemURL(folder.parentReference.driveId,folder.id))).filter(f=>f.file).map(f=>({category:cat,id:f.id,driveId:f.parentReference.driveId,name:legacyDisplayName(f.name),legacyToken:legacySourceToken(f.name),webUrl:f.webUrl,shared:true}));}));out.push(...batch.flat());}}if(!current())return false;sharedDisplayed=out;noteContractFilePresence(r.id,out.some(f=>f.category==='contract'));drawContractDocuments();msg.textContent='Κοινόχρηστα αρχεία: '+out.length+' — SharedDocuments / '+actualDocFolderName(r);return true;
+ try{const base=await docRecordRoot(r);if(!current())return false;const out=[];if(base){const folders=(await docChildren(base)).filter(f=>f.folder);for(let i=0;i<folders.length;i+=4){if(!current())return false;const batch=await Promise.all(folders.slice(i,i+4).map(async folder=>{const cat=Object.keys(DOC_CATEGORIES).find(k=>sharedCategoryFolder(DOC_CATEGORIES[k])===folder.name)||'other';return (await docChildren(driveItemURL(folder.parentReference.driveId,folder.id))).filter(f=>f.file).map(f=>({category:cat,id:f.id,driveId:f.parentReference.driveId,name:legacyDisplayName(f.name),legacyToken:legacySourceToken(f.name),webUrl:f.webUrl,shared:true}));}));out.push(...batch.flat());}}if(!current())return false;sharedDisplayed=out;noteContractFilePresence(r.id,out.some(f=>f.category==='contract'));drawContractDocuments();msg.textContent=(!canEditIndex()?'ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ — ':'')+'Κοινόχρηστα αρχεία: '+out.length+' — SharedDocuments / '+actualDocFolderName(r);return true;
  }catch(e){if(current())msg.textContent='ΣΦΑΛΜΑ ΑΝΑΓΝΩΣΗΣ: '+e.message;return false;}
 }
 async function uploadContractDocuments(){
  if(documentsBusy)return;
+ if(!workspaceAdmin)await refreshIndexEditorRole();
+ if(!canEditIndex()){alert('Δεν έχεις δικαίωμα μεταφόρτωσης. Μόνο προβολή / λήψη.');return;}
  if(!workspaceAdmin&&!workspace()){alert("Συνδέσου στον κοινόχρηστο φάκελο.");return;}
  const r=records.find(x=>x.id===documentsRecordId),category=document.getElementById('docsCategory').value,input=document.getElementById('docsInput'),files=[...input.files],msg=document.getElementById('docsMessage');
  if(!r||!files.length){msg.textContent='Επίλεξε τουλάχιστον ένα αρχείο.';return;}
