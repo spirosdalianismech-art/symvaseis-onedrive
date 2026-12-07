@@ -635,6 +635,22 @@ tbody tr{
   #contractsTable > thead { display: table-header-group; }
 }
 </style>
+<style>
+.workflow-tabs{display:flex;gap:6px;align-items:center;padding:3px;background:#e8eef5;border-radius:9px}
+.workflow-tabs button{background:transparent;color:#17365d;border-radius:6px;padding:9px 16px;white-space:nowrap}
+.workflow-tabs button[aria-pressed="true"]{background:#17365d;color:#fff}
+.study-include{white-space:nowrap}
+body.studies-view #contractsTable{min-width:1050px}
+body.studies-view #contractsTable th,body.studies-view #contractsTable td{min-width:0!important;width:auto!important;max-width:none!important}
+body.studies-view #contractsTable th:nth-child(1),body.studies-view #contractsTable td:nth-child(1){min-width:174px!important;width:174px!important}
+body.studies-view #contractsTable th:nth-child(5),body.studies-view #contractsTable td:nth-child(5){min-width:270px!important;width:34%!important;white-space:normal}
+body.studies-view #contractsTable .actions{grid-template-columns:30px 1fr}
+body.studies-view #contractsTable .actions .btn-blue:first-child{grid-row:1 / span 2}
+body.studies-view .cards{grid-template-columns:repeat(2,minmax(190px,1fr))}
+body.collaborator .study-promote{display:none!important}
+.form-error{color:#991b1b;background:#fef2f2;padding:10px;border-radius:6px;margin-top:12px;white-space:pre-wrap}
+@media print{body.studies-view #contractsTable{min-width:0!important}body.studies-view #contractsTable th,body.studies-view #contractsTable td{min-width:0!important}}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -645,6 +661,11 @@ tbody tr{
 <div class="topbar">
   <button class="btn-blue" onclick="signIn()">Σύνδεση Microsoft</button>
   <button class="btn-gray" onclick="signOut()">Αποσύνδεση</button>
+  <div class="workflow-tabs" role="group" aria-label="Προβολή εφαρμογής">
+    <button id="studiesTab" type="button" aria-pressed="false" onclick="switchWorkflowView('studies')">ΜΕΛΕΤΕΣ</button>
+    <button id="contractsTab" type="button" aria-pressed="true" onclick="switchWorkflowView('contracts')">ΣΥΜΒΑΣΕΙΣ</button>
+  </div>
+  <label id="includeContractedLabel" class="dept-filter study-include hidden"><input id="includeContracted" type="checkbox" onchange="render()"> ΚΑΙ ΜΕΛΕΤΕΣ ΜΕ ΣΥΜΒΑΣΗ</label>
   <select id="yearFilter" onchange="showYearContracts()"></select>
   <button id="activeContractsBtn" class="btn-blue" type="button" aria-pressed="false" onclick="toggleActiveContracts()">ΟΛΕΣ ΟΙ ΕΝΕΡΓΕΣ ΣΥΜΒΑΣΕΙΣ</button>
 
@@ -657,9 +678,9 @@ tbody tr{
   <input id="searchInput" type="search" placeholder="Αναζήτηση παντού / αρχεία..." oninput="scheduleContractRender()">
   <button id="searchFilesRefresh" class="btn-gray hidden" type="button" onclick="scanSearchFiles(true)">↻ Ανανέωση αρχείων</button>
   <span id="searchFilesStatus" class="hidden" role="status" aria-live="polite" style="font-size:12px;max-width:320px"></span>
-  <button class="btn-green" onclick="refreshFromParalaves(true)">↻ Ανανέωση υπολοίπων</button>
-  <button class="btn-purple" onclick="openParalaves()">Παραλαβές</button>
-  <button class="btn-blue" onclick="openNewRecord()">+ Νέα εγγραφή</button>
+  <button id="refreshBalancesBtn" class="btn-green" onclick="refreshFromParalaves(true)">↻ Ανανέωση υπολοίπων</button>
+  <button id="openReceiptsBtn" class="btn-purple" onclick="openParalaves()">Παραλαβές</button>
+  <button id="newWorkflowRecord" class="btn-blue" onclick="openNewRecord()">+ Νέα σύμβαση</button>
   <button class="btn-gray" onclick="window.print()">🖨 Εκτύπωση</button>
   <details class="settings-menu"><summary>⚙ Ρυθμίσεις</summary><div class="settings-items">
   <button class="btn-blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button>
@@ -674,8 +695,8 @@ tbody tr{
   <div class="cards">
     <div class="card"><div class="label" id="countLabel">Εγγραφές έτους</div><div class="value" id="countCard">0</div></div>
     <div class="card"><div class="label">Προϋπολογισμός μελετών</div><div class="value" id="studyCard">0,00 €</div></div>
-    <div class="card"><div class="label">Προϋπολογισμός συμβάσεων</div><div class="value" id="contractCard">0,00 €</div></div>
-    <div class="card"><div class="label">Υπόλοιπο συμβάσεων με ΦΠΑ</div><div class="value" id="balanceCard">0,00 €</div></div>
+    <div id="contractBudgetCardWrap" class="card"><div class="label">Προϋπολογισμός συμβάσεων</div><div class="value" id="contractCard">0,00 €</div></div>
+    <div id="balanceCardWrap" class="card"><div class="label">Υπόλοιπο συμβάσεων με ΦΠΑ</div><div class="value" id="balanceCard">0,00 €</div></div>
   </div>
   <section class="onedrive-storage" aria-label="Χώρος OneDrive">
     <div class="storage-head">
@@ -770,6 +791,7 @@ tbody tr{
       <label>Αρχείο Σύμβασης<input id="fContractFile" type="file"></label>
     </div>
   </div>
+  <div id="recordFormError" class="form-error hidden" role="alert" style="margin:0 22px 10px"></div>
   <div class="dialog-actions">
     <button type="button" id="deleteBtn" class="btn-red hidden" onclick="deleteCurrentRecord()">Διαγραφή</button>
     <button type="button" class="btn-gray" onclick="closeDialog()">Ακύρωση</button>
@@ -1489,6 +1511,7 @@ async function openContractDocuments(recordId){
  document.getElementById('docsTitle').textContent='ΑΡΧΕΙΑ — '+(r.studyNo||'')+' — '+(r.contractor||r.title||'');
  document.getElementById('docsMessage').textContent=workspace()?'Κοινόχρηστος χώρος ενεργός — νέα αρχεία στο SharedDocuments.':'Δεν έχει συνδεθεί κοινόχρηστος χώρος. Πάτησε «Κοινόχρηστος φάκελος» στην κεντρική σελίδα πριν ανεβάσεις αρχεία.';
  document.getElementById('docsInput').value='';
+ document.getElementById('docsCategory').value=workflowView==='studies'?'study':'contract';
  drawContractDocuments();document.getElementById('docsDialog').showModal();
 
  await refreshSharedDocuments();
@@ -1645,6 +1668,34 @@ function selectedDepartments(){
   return [...document.querySelectorAll(".deptCheck:checked")].map(x=>x.value);
 }
 
+let workflowView='contracts';
+let recordFormMode='contract', recordFormBusy=false;
+function hasRegisteredContract(r){return Number(r.contractBudget||0)>0;}
+function recordsForWorkflow(all,view,includeContracted=false){
+  return all.filter(r=>view==='studies'?(includeContracted||!hasRegisteredContract(r)):hasRegisteredContract(r));
+}
+function switchWorkflowView(view){
+  if(view!=='studies'&&view!=='contracts')return;
+  if(workflowView===view)return;
+  workflowView=view;activeContractsOnly=false;closeContractSearch();
+  document.getElementById('searchInput').value='';
+  render();
+}
+const contractHeadHTML=document.querySelector('#contractsTable thead').innerHTML;
+const studyHeadHTML='<tr><th>ΕΝΕΡΓΕΙΕΣ</th><th>Α/Α<br>ΜΕΛΕΤΗΣ</th><th>ΤΜΗΜΑ</th><th>ΦΟΡΕΑΣ</th><th>ΤΙΤΛΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΤΡΟΠΟΣ<br>ΕΚΤΕΛΕΣΗΣ</th><th class="num budget-heading">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ<br>ΜΕΛΕΤΗΣ</th><th>ΣΥΝΤΑΞΑΣ<br>ΜΕΛΕΤΗΣ</th><th>ΑΡΜΟΔΙΑ<br>Δ/ΝΣΗ</th><th>ΚΑΤΑΣΤΑΣΗ</th></tr>';
+let lastRenderedView='';
+function renderWorkflowChrome(){
+  const studies=workflowView==='studies';
+  document.body.classList.toggle('studies-view',studies);
+  document.getElementById('studiesTab').setAttribute('aria-pressed',String(studies));
+  document.getElementById('contractsTab').setAttribute('aria-pressed',String(!studies));
+  for(const key of ['activeContractsBtn','refreshBalancesBtn','openReceiptsBtn','contractBudgetCardWrap','balanceCardWrap'])document.getElementById(key).classList.toggle('hidden',studies);
+  document.getElementById('includeContractedLabel').classList.toggle('hidden',!studies);
+  document.getElementById('newWorkflowRecord').textContent=studies?'+ Νέα μελέτη':'+ Νέα σύμβαση';
+  document.getElementById('contractSearchInput').placeholder=studies?'Μελέτες / ονόματα αρχείων':'Συμβάσεις / ονόματα αρχείων';
+  document.getElementById('contractSearchInput').setAttribute('aria-label',studies?'Αναζήτηση μελετών όλων των ετών':'Αναζήτηση συμβάσεων όλων των ετών');
+  if(lastRenderedView!==workflowView){document.querySelector('#contractsTable thead').innerHTML=studies?studyHeadHTML:contractHeadHTML;lastRenderedView=workflowView;}
+}
 let activeContractsOnly=false;
 let contractSearchMode=false;
 function searchKey(value){
@@ -1660,7 +1711,7 @@ function searchNames(r){
 }
 function searchTermsMatch(value,q){const k=searchKey(value);return q.split(/\s+/).every(term=>k.includes(term));}
 function searchAllFields(r,q){
-  return searchTermsMatch([JSON.stringify(r),statusFor(r).text,formatDateGR(r.expiry),formatDateGR(r.extensionExpiry),formatDateGR(effectiveExpiry(r)),euro(r.studyBudget),euro(r.contractBudget),euro(optionAmount(r)),euro(effectiveContractBalance(r)),daysUntil(effectiveExpiry(r)),...searchNames(r)].join(' '),q);
+  return searchTermsMatch([JSON.stringify(r),hasRegisteredContract(r)?"ΕΧΕΙ ΣΥΜΒΑΣΗ":"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",statusFor(r).text,formatDateGR(r.expiry),formatDateGR(r.extensionExpiry),formatDateGR(effectiveExpiry(r)),euro(r.studyBudget),euro(r.contractBudget),euro(optionAmount(r)),euro(effectiveContractBalance(r)),daysUntil(effectiveExpiry(r)),...searchNames(r)].join(' '),q);
 }
 function showSearchScanStatus(q=searchQuery()){
   const msg=document.getElementById('searchFilesStatus'),btn=document.getElementById('searchFilesRefresh');
@@ -1764,10 +1815,12 @@ function isActiveContract(r){
 let ultraRenderTimer;
 function scheduleContractRender(){clearTimeout(ultraRenderTimer);ultraRenderTimer=setTimeout(render,100);queueSearchFiles();}
 function render(){
+  renderWorkflowChrome();
+  const studies=workflowView==='studies';
   const searchBtn=document.getElementById("contractSearchBtn");
   const searchField=document.getElementById("contractSearchInput");
   searchBtn.setAttribute("aria-pressed",String(contractSearchMode));
-  searchBtn.textContent=contractSearchMode?"ΕΠΙΣΤΡΟΦΗ ΣΤΟ ΕΤΟΣ":"ΑΝΑΖΗΤΗΣΗ ΣΥΜΒΑΣΕΩΝ";
+  searchBtn.textContent=contractSearchMode?"ΕΠΙΣΤΡΟΦΗ ΣΤΟ ΕΤΟΣ":studies?"ΑΝΑΖΗΤΗΣΗ ΜΕΛΕΤΩΝ":"ΑΝΑΖΗΤΗΣΗ ΣΥΜΒΑΣΕΩΝ";
   searchBtn.className=contractSearchMode?"btn-purple":"btn-blue";
   searchField.classList.toggle("hidden",!contractSearchMode);
   document.getElementById("searchInput").classList.toggle("hidden",contractSearchMode);
@@ -1775,14 +1828,15 @@ function render(){
   activeBtn.setAttribute("aria-pressed",String(activeContractsOnly));
   activeBtn.textContent=activeContractsOnly?"ΕΠΙΣΤΡΟΦΗ ΣΤΟ ΕΤΟΣ":"ΟΛΕΣ ΟΙ ΕΝΕΡΓΕΣ ΣΥΜΒΑΣΕΙΣ";
   activeBtn.className=activeContractsOnly?"btn-purple":"btn-blue";
-  document.getElementById("countLabel").textContent=contractSearchMode?"Αποτελέσματα αναζήτησης όλων των ετών":activeContractsOnly?"Ενεργές συμβάσεις όλων των ετών":"Εγγραφές έτους";
+  document.getElementById("countLabel").textContent=contractSearchMode?"Αποτελέσματα αναζήτησης όλων των ετών":activeContractsOnly?"Ενεργές συμβάσεις όλων των ετών":studies?"Μελέτες έτους":"Συμβάσεις έτους";
   const year=Number(document.getElementById("yearFilter").value||2026),q=searchQuery();
   showSearchScanStatus(q);
   if(q)document.getElementById("countLabel").textContent="Αποτελέσματα όλων των ετών και τμημάτων";
   const depts=selectedDepartments();
-  let list=records.filter(r=>(activeContractsOnly ? isActiveContract(r) : Number(r.year)===year) && depts.includes(toUpperText(r.department||"")));
-  if(q)list=records.filter(r=>searchAllFields(r,q));
-  else if(contractSearchMode)list=records.filter(r=>Number(r.contractBudget||0)>0);
+  const eligible=recordsForWorkflow(records,workflowView,document.getElementById('includeContracted').checked);
+  let list=eligible.filter(r=>(activeContractsOnly ? isActiveContract(r) : Number(r.year)===year) && (depts.includes(toUpperText(r.department||""))||(!r.department&&depts.length===3)));
+  if(q)list=eligible.filter(r=>searchAllFields(r,q));
+  else if(contractSearchMode)list=eligible.slice();
   // Αύξουσα φυσική ταξινόμηση Α/Α μελέτης (1, 2, 10 αντί 1, 10, 2).
   // Οι εγγραφές χωρίς αριθμό μελέτης μπαίνουν τελευταίες.
   const studyNoCollator=new Intl.Collator("el-GR",{numeric:true,sensitivity:"base"});
@@ -1798,7 +1852,7 @@ function render(){
   document.getElementById("contractCard").textContent=euro(list.reduce((s,r)=>s+Number(r.contractBudget||0),0));
   document.getElementById("balanceCard").textContent=euro(list.reduce((s,r)=>s+effectiveContractBalance(r),0));
   const body=document.getElementById("contractsBody");body.innerHTML="";const rowsFragment=document.createDocumentFragment();
-  if(!list.length){body.innerHTML='<tr><td colspan="16" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν συμβάσεις με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
+  if(!list.length){body.innerHTML='<tr><td colspan="'+(studies?10:16)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
   for(const r of list){
     const st=statusFor(r),expiry=effectiveExpiry(r),days=expiry?daysUntil(expiry):"",bal=effectiveContractBalance(r);
     const tr=document.createElement("tr");
@@ -1806,10 +1860,24 @@ function render(){
     const zeroBalance=hasContract && Number.isFinite(Number(bal)) && Math.abs(Number(bal))<0.005;
     const expired=hasContract && days!=="" && days!==null && days<0;
     const last30Days=hasContract && days!=="" && days!==null && days>=0 && days<=30;
-    if(zeroBalance || expired) tr.classList.add("contract-red");
-    else if(last30Days) tr.classList.add("contract-gold");
+    if(!studies){if(zeroBalance || expired) tr.classList.add("contract-red");
+    else if(last30Days) tr.classList.add("contract-gold");}
     const fileHits=q?searchNames(r).filter(n=>searchTermsMatch(n,q)):[];
     const hitsHTML=fileHits.length?`<div style="font-size:11px;color:#1d4ed8;margin-top:5px;overflow-wrap:anywhere">${fileHits.map(n=>'📄 '+esc(n)).join('<br>')}</div>`:'';
+    if(studies){
+      tr.innerHTML=`<td><div class="actions">
+        <button class="btn-blue" data-edit-study>✎</button>
+        <button class="contract-docs-launch" data-study-docs>📁 ΑΡΧΕΙΑ</button>
+        ${hasContract?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΗ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
+      </div></td>
+      <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
+      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td>${esc(toUpperText(r.responsibleDirectorate||""))}</td><td><span class="badge ${hasContract?'active':'no-contract'}">${hasContract?'ΕΧΕΙ ΣΥΜΒΑΣΗ':'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
+      const edit=tr.querySelector('[data-edit-study]');edit.hidden=!workspaceAdmin;edit.addEventListener('click',()=>editRecord(r.id,'study'));
+      tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
+      tr.querySelector('[data-promote-study]')?.addEventListener('click',()=>registerContractFromStudy(r.id));
+      tr.querySelector('[data-view-contract]')?.addEventListener('click',()=>{switchWorkflowView('contracts');document.getElementById('yearFilter').value=String(r.year);document.querySelectorAll('.deptCheck').forEach(el=>el.checked=true);render();});
+      rowsFragment.appendChild(tr);continue;
+    }
     tr.innerHTML=`
       <td><div class="actions">
         <button class="btn-blue" onclick="editRecord('${r.id}')">✎</button>
@@ -1828,36 +1896,89 @@ function render(){
 }
 function openParalaves(contractId=""){window.location.href="paralaves.html"+(contractId?`?contractId=${encodeURIComponent(contractId)}`:"")}
 function setExcelFieldsVisible(visible){for(const key of ["excelPathField","excelSheetField"])document.getElementById(key).classList.toggle("hidden",!visible);}
-function openNewRecord(){if(!workspaceAdmin)return;setExcelFieldsVisible(false);currentEditingId=null;document.getElementById("dialogTitle").textContent="Νέα εγγραφή";document.getElementById("recordForm").reset();document.getElementById("fYear").value=document.getElementById("yearFilter").value||2026;document.getElementById("fVat").value="24";document.getElementById("fDepartment").value="";document.getElementById("fExcelSheet").value="ΣΥΜΒΑΣΗ";document.getElementById("deleteBtn").classList.add("hidden");document.getElementById("recordDialog").showModal()}
-function editRecord(x){
-  if(!workspaceAdmin)return;setExcelFieldsVisible(true);
-  const r=records.find(a=>a.id===x);if(!r)return;currentEditingId=x;document.getElementById("dialogTitle").textContent="Επεξεργασία εγγραφής";
-  const vals={fYear:r.year||2026,fStudyNo:r.studyNo||"",fDepartment:r.department||"",fAgency:r.agency||"",fStudyAuthor:r.studyAuthor||"",fResponsibleDirectorate:r.responsibleDirectorate||"",fExecution:r.execution||"",fTitle:r.title||"",fStudyBudget:euro(r.studyBudget||0),fContractor:r.contractor||"",fContractBudget:euro(r.contractBudget||0),fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||"",fExtensionExpiry:r.extensionExpiry||"",fVat:r.vat??24,fExcelPath:r.excelPath||"",fExcelSheet:r.excelSheet||"ΣΥΜΒΑΣΗ"};
-  Object.entries(vals).forEach(([k,v])=>document.getElementById(k).value=v);document.getElementById("deleteBtn").classList.remove("hidden");document.getElementById("recordDialog").showModal()
+function field(k){return document.getElementById(k);}
+const contractFormFields=['fContractor','fContractBudget','fOptionAmount','fExpiry','fExtensionExpiry','fVat','fContractFile'];
+function showRecordFormError(message=''){
+ const el=field('recordFormError');el.textContent=message;el.classList.toggle('hidden',!message);
 }
-function closeDialog(){document.getElementById("recordDialog").close()}
-document.getElementById("recordForm").addEventListener("submit",async e=>{
-  e.preventDefault();
-  if(!workspaceAdmin||syncBusy)return;
-  try{
-    let r=currentEditingId?records.find(x=>x.id===currentEditingId):{id:id()};
-    if(!currentEditingId)records.push(r);
-    r.year=Number(fYear.value);r.studyNo=toUpperText(fStudyNo.value.trim());r.department=toUpperText(fDepartment.value.trim());r.agency=toUpperText(fAgency.value.trim());r.studyAuthor=toUpperText(document.getElementById("fStudyAuthor").value.trim());r.responsibleDirectorate=toUpperText(document.getElementById("fResponsibleDirectorate").value.trim());r.execution=toUpperText(fExecution.value.trim());r.title=toUpperText(fTitle.value.trim());
-    r.studyBudget=parseEuroInput(fStudyBudget.value);r.contractor=toUpperText(fContractor.value.trim());r.contractBudget=parseEuroInput(fContractBudget.value);
-    const optionRaw=fOptionAmount.value.trim();
-    const optionValue=parseEuroInput(optionRaw);
-    if(optionRaw && (!Number.isFinite(optionValue) || optionValue<0 || !/[0-9]/.test(optionRaw)))throw Error("Μη έγκυρο ποσό προαίρεσης.");
-    r.optionAmount=Math.round(optionValue*100)/100;
-    r.expiry=fExpiry.value;r.extensionExpiry=fExtensionExpiry.value;
-    r.vat=Number(fVat.value||24);if(currentEditingId){const path=fExcelPath.value.trim();if((r.excelPath||"")!==path){const ref=path?await excelRefFromPath(path):null;r.excelPath=path;if(ref)r.excelRef=ref;else delete r.excelRef;}r.excelSheet=toUpperText(fExcelSheet.value.trim())||"ΣΥΜΒΑΣΗ";}else{r.excelPath="";r.excelSheet="ΣΥΜΒΑΣΗ";}
-    const file=fContractFile.files[0];if(file){
-      const uploadedContract=await uploadContractFile(r,file);
-      r.contractFileUrl=uploadedContract.webUrl;
-      r.contractFileId=uploadedContract.id;
-      r.contractFileName=toUpperText(uploadedContract.name||file.name);
-    }
-    await saveData();populateYears();yearFilter.value=String(r.year);closeDialog();render();setStatus("Η εγγραφή αποθηκεύτηκε στο OneDrive.","ok")
-  }catch(err){setStatus("Σφάλμα αποθήκευσης:\n"+err.message,"error")}
+function configureRecordForm(mode,existing){
+ recordFormMode=mode;const study=mode==='study';
+ for(const name of contractFormFields){const input=field(name);input.closest('label').classList.toggle('hidden',study);input.disabled=study;}
+ setExcelFieldsVisible(!study && (!!existing||mode==='promote'));
+ field('fExcelPath').disabled=study;field('fExcelSheet').disabled=study;
+ field('fContractor').required=!study&&(mode==='promote'||!existing);
+ field('fContractBudget').required=!study&&(mode==='promote'||!existing);
+ showRecordFormError();
+}
+function recordEditorReady(){
+ if(!workspaceAdmin)return false;
+ if(syncBase===null||syncBusy||recordFormBusy){alert('Συνδέσου στη Microsoft και ολοκλήρωσε την τρέχουσα αποθήκευση.');return false;}
+ return true;
+}
+function openNewRecord(){
+ if(!recordEditorReady())return;
+ currentEditingId=null;field('recordForm').reset();
+ const mode=workflowView==='studies'?'study':'contract';configureRecordForm(mode,false);
+ field('dialogTitle').textContent=mode==='study'?'Νέα μελέτη':'Νέα σύμβαση';
+ field('fYear').value=field('yearFilter').value||new Date().getFullYear();field('fVat').value='24';field('fDepartment').value='';field('fExcelSheet').value='ΣΥΜΒΑΣΗ';
+ field('deleteBtn').classList.add('hidden');field('recordDialog').showModal();
+}
+function editRecord(x,mode='contract'){
+ if(!recordEditorReady())return;
+ const r=records.find(a=>a.id===x);if(!r)return;
+ if(mode==='promote'&&hasRegisteredContract(r)){alert('Η μελέτη έχει ήδη σύμβαση. Άνοιξε τη σύμβαση για επεξεργασία.');return;}
+ if(mode==='contract'&&!hasRegisteredContract(r))mode='promote';
+ currentEditingId=x;field('recordForm').reset();configureRecordForm(mode,true);
+ field('dialogTitle').textContent=mode==='study'?'Επεξεργασία μελέτης':mode==='promote'?'Καταχώριση σύμβασης από μελέτη':'Επεξεργασία σύμβασης';
+ const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:r.studyNo||'',fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
+ Object.entries(vals).forEach(([k,v])=>field(k).value=v);
+ // No deletion from the promotion form or from the study view of an existing contract.
+ field('deleteBtn').classList.toggle('hidden',mode==='promote'||(mode==='study'&&hasRegisteredContract(r)));
+ field('recordDialog').showModal();
+}
+function registerContractFromStudy(x){editRecord(x,'promote');}
+function closeDialog(){if(!recordFormBusy)field('recordDialog').close();}
+field('recordDialog').addEventListener('cancel',e=>{if(recordFormBusy)e.preventDefault();});
+field('recordForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!workspaceAdmin||syncBusy||recordFormBusy||syncBase===null)return;
+ showRecordFormError();recordFormBusy=true;
+ const submit=field('recordForm').querySelector('button[type="submit"]');submit.disabled=true;
+ const existingId=currentEditingId, mode=recordFormMode;
+ try{
+   const old=existingId?records.find(x=>x.id===existingId):null;
+   if(existingId&&!old)throw Error('Η εγγραφή δεν υπάρχει πλέον. Κλείσε τη φόρμα και ανανέωσε.');
+   if(mode==='promote'&&hasRegisteredContract(old))throw Error('Η σύμβαση έχει ήδη καταχωριστεί.');
+   const r=old?copyRecords(old):{id:id()};
+   const text=k=>toUpperText(field(k).value.trim());
+   Object.assign(r,{year:Number(field('fYear').value),studyNo:text('fStudyNo'),department:text('fDepartment'),agency:text('fAgency'),studyAuthor:text('fStudyAuthor'),responsibleDirectorate:text('fResponsibleDirectorate'),execution:text('fExecution'),title:text('fTitle'),studyBudget:parseEuroInput(field('fStudyBudget').value)});
+   if(!r.title||!r.department||!Number.isInteger(r.year)||r.year<1900||r.year>2200||r.studyBudget<0)throw Error('Έλεγξε τον τίτλο, το τμήμα, το έτος και τον προϋπολογισμό μελέτης.');
+   if(mode==='study'){
+     if(!old)Object.assign(r,{contractor:'',contractBudget:0,optionAmount:0,expiry:'',extensionExpiry:'',vat:24,excelPath:'',excelSheet:'ΣΥΜΒΑΣΗ'});
+   }else{
+     r.contractor=text('fContractor');r.contractBudget=parseEuroInput(field('fContractBudget').value);
+     if(!Number.isFinite(r.contractBudget)||r.contractBudget<=0)throw Error('Καταχώρισε θετικό ποσό σύμβασης με ΦΠΑ.');
+     if((!old||mode==='promote')&&!r.contractor)throw Error('Καταχώρισε τον ανάδοχο της σύμβασης.');
+     const optionRaw=field('fOptionAmount').value.trim(),optionValue=parseEuroInput(optionRaw);
+     if(optionRaw&&(!Number.isFinite(optionValue)||optionValue<0||!/[0-9]/.test(optionRaw)))throw Error('Μη έγκυρο ποσό προαίρεσης.');
+     r.optionAmount=Math.round(optionValue*100)/100;r.expiry=field('fExpiry').value;r.extensionExpiry=field('fExtensionExpiry').value;
+     r.vat=Number(field('fVat').value||24);
+     if(!Number.isFinite(r.vat)||r.vat<0)throw Error('Μη έγκυρος ΦΠΑ.');
+     if(old){const path=field('fExcelPath').value.trim();if((r.excelPath||'')!==path){const ref=path?await excelRefFromPath(path):null;r.excelPath=path;if(ref)r.excelRef=ref;else delete r.excelRef;}r.excelSheet=text('fExcelSheet')||'ΣΥΜΒΑΣΗ';}
+     else{r.excelPath='';r.excelSheet='ΣΥΜΒΑΣΗ';}
+     if(mode==='promote'&&!r.balanceUpdatedAt){delete r.balanceWithVat;delete r.balanceNet;delete r.paralavesIncludesOption;delete r.paralavesOptionGross;}
+     const file=field('fContractFile').files[0];if(file){const uploadedContract=await uploadContractFile(r,file);r.contractFileUrl=uploadedContract.webUrl;r.contractFileId=uploadedContract.id;r.contractFileName=toUpperText(uploadedContract.name||file.name);}
+   }
+   // Commit only after input validation and any requested file upload. Same record ID, no duplicates.
+   if(existingId){const pos=records.findIndex(x=>x.id===existingId);if(pos<0)throw Error('Η εγγραφή δεν υπάρχει πλέον.');records[pos]=r;}else records.push(r);
+   await saveData();
+   populateYears();field('yearFilter').value=String(r.year);
+   const nextView=mode==='study'?'studies':'contracts';workflowView=nextView;activeContractsOnly=false;closeContractSearch();field('searchInput').value='';
+   if(mode==='study'&&hasRegisteredContract(r))field('includeContracted').checked=true;
+   document.querySelectorAll('.deptCheck').forEach(el=>{if(el.value===r.department)el.checked=true;});
+   field('recordDialog').close();resetSearchFiles();render();
+   setStatus(mode==='promote'?'Η σύμβαση καταχωρίστηκε. Η μελέτη και τα έγγραφά της διατηρήθηκαν στο ίδιο αρχείο.':mode==='study'?'Η μελέτη αποθηκεύτηκε στο OneDrive. Χρησιμοποίησε το κουμπί ΑΡΧΕΙΑ για να ανεβάσεις έγγραφα.':'Η σύμβαση αποθηκεύτηκε στο OneDrive.','ok');
+ }catch(err){showRecordFormError('Σφάλμα αποθήκευσης: '+err.message);setStatus('Σφάλμα αποθήκευσης: '+err.message,'error');}
+ finally{recordFormBusy=false;submit.disabled=false;}
 });
 async function uploadContractFile(r,file){
   await ensureSubFolder("Files");const safe=(r.studyNo||r.id).replace(/[\\/:*?"<>|]/g,"_")+" - "+file.name;
@@ -1865,7 +1986,7 @@ async function uploadContractFile(r,file){
   if(!resp.ok)throw new Error(await resp.text());return resp.json()
 }
 async function deleteCurrentRecord(){
-  if(!workspaceAdmin||syncBusy||!currentEditingId)return;const r=records.find(x=>x.id===currentEditingId);if(!confirm(`Να διαγραφεί η εγγραφή "${r?.title||""}";`))return;
+  if(!workspaceAdmin||syncBusy||recordFormBusy||!currentEditingId||recordFormMode==='promote')return;const r=records.find(x=>x.id===currentEditingId);if(recordFormMode==='study'&&hasRegisteredContract(r))return;if(!confirm(`Να διαγραφεί η εγγραφή "${r?.title||""}";`))return;
   try{records=records.filter(x=>x.id!==currentEditingId);await saveData();closeDialog();populateYears();render();setStatus("Η εγγραφή διαγράφηκε από το OneDrive.","ok")}catch(e){closeDialog();setStatus("Δεν έγινε διαγραφή: "+e.message,"error")}
 }
 
