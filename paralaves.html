@@ -144,7 +144,7 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
 <header>
-  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v55 — ΑΜΕΣΗ ΑΠΟΘΗΚΕΥΣΗ</small></h1>
+  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v56 — ΑΜΕΣΗ ΑΠΟΘΗΚΕΥΣΗ</small></h1>
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
@@ -1392,7 +1392,7 @@ window.addEventListener("DOMContentLoaded",async()=>{
 let reviewContractId=null, busy=false, catalogDraft=null, editingReceiptId=null;
 const el=id=>document.getElementById(id);
 const cents=v=>Math.round(Number(v)*100);
-function strictAmount(v){let a=String(v).trim();if(!/^(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/.test(a))return NaN;if(a.includes(','))a=a.replace(/\./g,'').replace(',','.');return Number(a);}
+function strictAmount(v){let a=String(v).trim().replace(/\s*€\s*$/, "").trim();if(!/^(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/.test(a))return NaN;if(a.includes(','))a=a.replace(/\./g,'').replace(',','.');return Number(a);}
 function optionBudgetGross(contract=getContract()){return Math.max(0,Number(contract?.optionAmount||0));}
 function optionBudgetNet(contract=getContract()){return optionBudgetGross(contract)/(1+Number(contract?.vat??24)/100);}
 function optionAllocatedNet(ledger){return (ledger.items||[]).reduce((n,it)=>n+Number(it.optionQty||0)*Number(it.unitPrice||0),0);}
@@ -2158,7 +2158,7 @@ async function activateCatalogFile(){
 }
 /* v20: Διορθώσεις με ιστορικό και επανυπολογισμό του πλήρους καθολικού. */
 function closeReceiptEditor(){el('editReceiptDialog').close();editingReceiptId=null;}
-function refreshReceiptEditor(){el('editReceiptAmountLabel').firstChild.textContent=el('editReceiptMode').value==='units'?'Ποσότητα ':'Αξία χωρίς ΦΠΑ (€) ';}
+function refreshReceiptEditor(){const units=el('editReceiptMode').value==='units';el('editReceiptAmountLabel').firstChild.textContent=units?'Ποσότητα ':'Αξία χωρίς ΦΠΑ (€) ';const a=el('editReceiptAmount');if(units&&a.value.includes('€')){const n=strictAmount(a.value);if(Number.isFinite(n))a.value=String(n).replace('.',',');}else if(!units)formatReceiptCurrency(a);}
 function openReceiptEditor(id){
  const l=getLedger(false),r=l?.receipts.find(z=>z.id===id);
  if(!l||l.entryMode!=='app'||!r)return;
@@ -2331,9 +2331,9 @@ function manualCatalogRow(it={}){
  const tr=document.createElement('tr');tr.dataset.id=it.id||'manual-'+uid();
  const locked=(getLedger(false)?.receipts||[]).some(r=>r.itemId===it.id);
  for(const [key,value] of Object.entries({group:it.group||'',description:it.description||'',unit:it.unit||'',initialQty:it.initialQty??'',unitPrice:it.unitPrice??'',optionQty:it.optionQty??0})){
- const td=document.createElement('td'),input=document.createElement('input');input.dataset.field=key;input.value=value;input.style.width='100%';input.setAttribute('aria-label',key);if(['initialQty','unitPrice','optionQty'].includes(key))input.inputMode='decimal';if(locked&&['unitPrice','initialQty'].includes(key))input.readOnly=true;td.append(input);tr.append(td);}
+ const td=document.createElement('td'),input=document.createElement('input');input.dataset.field=key;input.value=value;if(key==='unitPrice')formatReceiptCurrency(input);input.style.width='100%';input.setAttribute('aria-label',key);if(['initialQty','unitPrice','optionQty'].includes(key))input.inputMode='decimal';if(locked&&['unitPrice','initialQty'].includes(key))input.readOnly=true;td.append(input);tr.append(td);}
  const value=document.createElement('td');value.className='manual-value num';tr.append(value);const opt=document.createElement('td');opt.className='manual-option num';tr.append(opt);
- const adj=document.createElement('td'),ai=document.createElement('input');ai.dataset.field='openingNet';ai.inputMode='decimal';ai.style.width='110px';const ledger=getLedger(false);const historical=(ledger.receipts||[]).filter(r=>r.itemId===it.id).reduce((n,r)=>n+Number(r.netValue||0),0);const cached=it.id&&ledger.entryMode!=='app'?computeLine(it,ledger).remainingNet:null;ai.value='0';ai.disabled=ledger.entryMode==='app';adj.append(ai);tr.append(adj);const td=document.createElement('td'),btn=document.createElement('button');btn.type='button';btn.className='red';btn.textContent='×';btn.disabled=locked||Number(ai.value)>0;btn.onclick=()=>{tr.remove();manualCatalogPreview();};td.append(btn);tr.append(td);el('manualRows').append(tr);manualCatalogPreview();
+ const adj=document.createElement('td'),ai=document.createElement('input');ai.dataset.field='openingNet';ai.inputMode='decimal';ai.style.width='110px';const ledger=getLedger(false);const historical=(ledger.receipts||[]).filter(r=>r.itemId===it.id).reduce((n,r)=>n+Number(r.netValue||0),0);const cached=it.id&&ledger.entryMode!=='app'?computeLine(it,ledger).remainingNet:null;ai.value='0,00 €';ai.disabled=ledger.entryMode==='app';adj.append(ai);tr.append(adj);const td=document.createElement('td'),btn=document.createElement('button');btn.type='button';btn.className='red';btn.textContent='×';btn.disabled=locked||strictAmount(ai.value)>0;btn.onclick=()=>{tr.remove();manualCatalogPreview();};td.append(btn);tr.append(td);el('manualRows').append(tr);manualCatalogPreview();
 }
 function manualCatalogDraft(){
  const l=getLedger(false);return Array.from(el('manualRows').rows).map((tr,i)=>{
@@ -2420,5 +2420,12 @@ async function resetAllContractReceipts(){
  }
 })();
 </script>
+<script>
+function isReceiptCurrency(a){return a instanceof HTMLInputElement&&(a.matches('#appMoney,.bulk-money,[data-field="unitPrice"],[data-field="openingNet"]')||(a.id==='editReceiptAmount'&&el('editReceiptMode').value==='value'));}
+function formatReceiptCurrency(a){if(!a.value.trim())return;const n=strictAmount(a.value);if(!Number.isFinite(n))return;const price=a.dataset.field==='unitPrice';if(!price&&Math.abs(n*100-Math.round(n*100))>1e-6)return;a.value=new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:price?20:2}).format(n);}
+document.addEventListener('focusin',e=>{const a=e.target;if(!isReceiptCurrency(a)||a.readOnly||!a.value.includes('€'))return;const n=strictAmount(a.value);if(Number.isFinite(n))a.value=String(n).replace('.',',');});
+document.addEventListener('focusout',e=>{if(isReceiptCurrency(e.target))formatReceiptCurrency(e.target);});
+</script>
+<style>#appMoney,.bulk-money,[data-field="unitPrice"],[data-field="openingNet"]{text-align:right;font-variant-numeric:tabular-nums}</style>
 </body>
 </html>
