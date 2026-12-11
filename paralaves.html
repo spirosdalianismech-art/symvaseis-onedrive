@@ -1,4 +1,3 @@
-<!-- Redeploy v59 - 08/12/2026 -->
 <!DOCTYPE html>
 <html lang="el">
 <head>
@@ -140,32 +139,50 @@ body.initial-loading > :not(#initialScreen):not(script):not(style){visibility:hi
 body.initial-loading #initialScreen{display:block;position:fixed;inset:0;background:#f1f5f9;z-index:99999}
 </style>
 <style>body.collaborator #sourceSettings,body.collaborator #simpleReceiptPanel,body.collaborator #migrationPanel,body.collaborator #optionToggleRow,body.collaborator #optionPanel,body.collaborator #entryPanel,body.collaborator #bulkReceiptPanel,body.collaborator #toggleEntryButton,body.collaborator #excelSyncButton,body.collaborator #saveButton,body.collaborator button[onclick^="openReceiptEditor("],body.collaborator button[onclick^="deleteStoredReceipt("],body.collaborator .delete-day-receipts,body.collaborator button[onclick*="paralaves-view.html"]{display:none!important}</style>
-</head>
+<style>
+@media screen {
+:root{--navy:#102b46;--blue:#175b85;--ink:#17283f;--muted:#60748a;--line:#dce5ed;--surface:#f3f6fa;--teal:#176c65}
+body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--surface);color:var(--ink);font-size:13px}
+header{background:var(--navy);padding:19px 28px;border-bottom:1px solid #264660;display:flex;flex-direction:column;justify-content:center;min-height:80px}
+header h1{font-size:22px;letter-spacing:-.4px;line-height:1.35}header p{font-size:12px;color:#b9cede;opacity:1}header h1 small{font-weight:500;letter-spacing:.25px;color:#b9cede;margin-left:10px}
+.topbar,.toolbar{background:white;border-bottom:1px solid var(--line);box-shadow:0 3px 12px #102b4609;padding:12px 24px;gap:8px;z-index:25}
+button,select,input,textarea{font-family:inherit;font-size:13px}button{border-radius:8px;transition:background .12s,box-shadow .12s;padding:9px 13px;font-weight:650}button:hover:not(:disabled){opacity:1;filter:brightness(.96)}button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #3386be;outline-offset:2px}
+.btn-blue,.blue,.btn-purple,.purple{background:var(--blue);color:white}.btn-green,.green{background:var(--teal);color:white}.btn-gray,.gray{background:white;color:#314962;border:1px solid #d5e0e9}.btn-red,.red{background:#a93939;color:white}.orange{background:#9e681b;color:white}
+input,select,textarea{border:1px solid #d1dce7;border-radius:8px;padding:9px 11px;background:white;color:var(--ink)}input[type=checkbox]{accent-color:#175b85}input[type=search]{text-transform:none}
+.container{max-width:none;padding:22px 26px 30px}.cards{gap:14px;margin-bottom:18px}.card,.panel,.contract-head,.onedrive-storage{border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px #18394b08;background:white}.card{padding:18px 19px}.card .label{font-size:12px;color:var(--muted);font-weight:600}.card .value{font-size:clamp(18px,1.65vw,26px);font-weight:750;letter-spacing:-.65px;font-variant-numeric:tabular-nums;color:var(--navy)}#balanceCard,#remainingWithVat,#remainingNet{color:var(--teal)}
+#status{background:#e8f1f8;border:1px solid #d5e4ef;color:#284f6d;border-radius:9px;margin-bottom:10px;font-size:12px;padding:10px 13px}.panel-title{background:#f8fafc!important;color:var(--ink)!important;font-size:14px;font-weight:700;border-bottom:1px solid var(--line);padding:15px 18px}.panel{margin-bottom:16px}.table-wrap{border-radius:0 0 11px 11px}th{background:#edf3f8;color:#28465e;border-bottom:1px solid #cad9e5;font-size:11px;font-weight:750;letter-spacing:.1px;padding:11px 9px}td{font-size:12px;line-height:1.45;padding:10px 9px;border-bottom:1px solid #e6edf3;font-variant-numeric:tabular-nums}.num{text-align:right}tbody tr:hover>td{box-shadow:inset 0 1px #b8d1e4,inset 0 -1px #b8d1e4}.badge{font-size:11px;letter-spacing:.05px;padding:5px 9px;border-radius:20px}.muted{color:var(--muted)}
+dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shadow:0 24px 80px #102b464d!important;max-height:94vh}dialog::backdrop{background:#102b4678;backdrop-filter:blur(2px)}.dialog-head,.budget-head{background:var(--navy);padding:20px 24px}.dialog-head h2,.budget-head h2{font-size:21px;letter-spacing:-.3px}.dialog-body{padding:24px}.dialog-actions{border-top:1px solid var(--line);background:#f8fafc;padding:15px 22px}.form-grid{gap:16px}dialog input:not([type=checkbox]),dialog select,dialog textarea{max-width:100%}
+.pro-menu,.settings-menu{position:relative;display:inline-block;flex:none}.pro-menu>summary,.settings-menu>summary{list-style:none;cursor:pointer;background:white;border:1px solid #d7e1eb;border-radius:8px;color:#314962;padding:9px 12px;font-weight:650;white-space:nowrap;user-select:none}.pro-menu>summary::-webkit-details-marker,.settings-menu>summary::-webkit-details-marker{display:none}.pro-menu>summary:after,.settings-menu>summary:after{content:' ▾';color:#6e8295;margin-left:5px}.pro-menu[open]>summary,.settings-menu[open]>summary{background:#e8f1f8;border-color:#aec6da;color:#175b85}.pro-items,.settings-items{position:absolute;top:calc(100% + 7px);left:0;right:auto;min-width:245px;width:max-content;max-width:min(390px,90vw);border:1px solid #dce5ed;border-radius:11px;background:white;box-shadow:0 14px 36px #102b4629;padding:7px;display:grid;gap:4px;z-index:80}.pro-items button,.settings-items button{width:100%;text-align:left;white-space:normal;background:#fff!important;color:#29445b!important;border:0;padding:11px 12px;line-height:1.4}.pro-items button:hover,.settings-items button:hover{background:#e8f1f8!important}.pro-items .btn-red,.settings-items .btn-red{color:#a93939!important}.pro-items .dept-filter{display:flex;white-space:nowrap;margin:0;padding:9px;background:#f8fafc;border:0}.pro-menu-label{font-size:10px;font-weight:750;letter-spacing:.7px;color:#71869b;padding:7px 10px}.pro-navrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-bottom:10px;border-bottom:1px solid #e5ecf2}.pro-navrow .pro-end{margin-left:auto}.pro-navrow .pro-menu:last-child .pro-items,.pro-navrow .settings-menu .settings-items{left:auto;right:0}.pro-filterrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.pro-filterrow #searchInput{flex:1;min-width:240px;max-width:480px}.pro-pagehead{display:flex;justify-content:space-between;align-items:center;margin:0 0 18px;gap:12px}.pro-pagehead h2{font-size:26px;margin:0 0 4px;letter-spacing:-.6px}.pro-pagehead p{margin:0;color:var(--muted);font-size:13px}.pro-pagehead small{display:block;color:#71869b;font-size:10px;font-weight:700;letter-spacing:.7px;margin-bottom:8px}.pro-panelhead{display:flex;justify-content:space-between;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line);font-size:15px;font-weight:700}.pro-link{background:white;color:#314962;border:1px solid #d7e1eb;border-radius:8px;text-decoration:none;padding:9px 12px;font-weight:650;display:inline-block}.pro-link:hover{background:#e8f1f8}
+@media(max-width:850px){.container{padding:14px 10px}.topbar,.toolbar{padding:9px 10px}.pro-navrow .pro-end{margin-left:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}.pro-pagehead{flex-wrap:wrap}.pro-items,.settings-items{max-width:90vw}header{padding:15px}header h1{font-size:18px}}
+}
+@media print{.pro-menu,.pro-navrow,.pro-filterrow,.pro-pagehead,.pro-panelhead,.pro-rowtrigger{display:none!important}}
+@media screen{.toolbar #contractSelect{min-width:240px;max-width:100%;flex:1}.contract-head h2{font-size:20px;color:var(--navy);letter-spacing:-.3px}.contract-head{padding:19px}#receiptActions{padding:11px;background:white;border:1px solid var(--line);border-radius:11px}#receiptActions .pro-items{z-index:90}#dateHistoryTable .day-heading td{background:#e4edf5;color:#23476c;border-top-color:#8faec5}#dateHistoryTable .day-heading.alt td{background:#eaf1f7}#dateHistoryTable .day-total td{background:#edf3f8;color:#28465e;border-bottom-color:#b9ccdb}#dateHistoryTable .day-total.alt td{background:#edf3f8}#itemsTable tbody tr:nth-child(even)>td,#dateHistoryTable tr.day-entry:nth-of-type(even)>td{background:#f3f7fb}#editReceiptDialog>div:first-child,#pickerDialog>div:first-child{background:var(--navy)!important}#bulkTopBar{border-color:#d6e2eb!important;top:0!important}#bulkReceiptPanel{scroll-margin-top:155px}#manualDialog{padding:22px!important}.readonly-note{border-radius:9px}.pro-navrow .pro-link[aria-current]{background:#e8f1f8;color:#175b85;border-color:#d0e0ec}.toolbar .pro-items button[style*="display:none"]{display:none!important}}
+</style></head>
 <body class="initial-loading collaborator">
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
 <header>
-  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">v59 — ΔΙΑΓΡΑΦΗ ΑΝΑ ΗΜΕΡΟΜΗΝΙΑ</small></h1>
+  <h1>Παραλαβές Συμβάσεων <small style="font-size:12px;opacity:.8">PRO • ΒΑΣΗ V59</small></h1>
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
-<div class="toolbar">
-<button class="blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button>
-  <button class="gray" onclick="goBack()">← Συμβάσεις</button>
-  <button class="blue" onclick="signIn()">Σύνδεση Microsoft</button>
+<div class="toolbar"><div class="pro-navrow"><button class="gray" onclick="goBack()">← Συμβάσεις</button><span class="pro-link" aria-current="page">Παραλαβές</span><span class="pro-end"></span><details class="pro-menu"><summary>Ρυθμίσεις</summary><div class="pro-items"><button class="blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button><button class="purple" onclick="window.open('./paralaves-view.html','_blank')">👁 ΔΗΜΟΣΙΑ ΠΡΟΒΟΛΗ</button></div></details><details class="pro-menu"><summary>Λογαριασμός Microsoft</summary><div class="pro-items"><button class="blue" onclick="signIn()">Σύνδεση Microsoft</button></div></details></div><div class="pro-filterrow">
+
+  
+  
   <select id="contractSelect" onchange="selectContract(this.value)"></select>
 
-  <label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΤΙΡΙΑΚΩΝ" checked onchange="applyDepartmentFilter()"> ΚΤΙΡΙΑΚΩΝ</label>
-  <label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΟΙΝΟΧΡΗΣΤΩΝ" checked onchange="applyDepartmentFilter()"> ΚΟΙΝΟΧΡΗΣΤΩΝ</label>
-  <label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ" checked onchange="applyDepartmentFilter()"> ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ</label>
+  
+  
+  
 
   <button id="excelSyncButton" class="green" style="display:none" onclick="syncFromExcel(true)">↻ Ενημέρωση από Excel</button>
   <button id="saveButton" class="purple" style="display:none" onclick="saveAll()">💾 Αποθήκευση</button>
-  <button class="gray" onclick="window.print()">🖨 Εκτύπωση</button>
-  <button class="purple" onclick="window.open('./paralaves-view.html','_blank')">👁 ΔΗΜΟΣΙΑ ΠΡΟΒΟΛΗ</button>
-</div>
+  
+  
+<details class="pro-menu"><summary>Τμήματα</summary><div class="pro-items"><div class="pro-menu-label">ΦΙΛΤΡΟ ΤΜΗΜΑΤΩΝ</div><label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΤΙΡΙΑΚΩΝ" checked onchange="applyDepartmentFilter()"> ΚΤΙΡΙΑΚΩΝ</label><label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΟΙΝΟΧΡΗΣΤΩΝ" checked onchange="applyDepartmentFilter()"> ΚΟΙΝΟΧΡΗΣΤΩΝ</label><label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ" checked onchange="applyDepartmentFilter()"> ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ</label></div></details><button class="gray" onclick="window.print()">🖨 Εκτύπωση</button></div></div>
 
-<div class="container">
+<div class="container"><div class="pro-pagehead"><div><small>ΔΙΑΧΕΙΡΙΣΗ / ΠΑΡΑΛΑΒΕΣ</small><h2>Παραλαβές συμβάσεων</h2><p>Καταχωρίσεις, υπόλοιπα υλικών και ιστορικό παραλαβών.</p></div></div>
   <div id="status">Σύνδεση με Microsoft για φόρτωση δεδομένων.</div>
   <div class="no-print" style="margin:10px 0"><button id="manualCatalogButton" class="blue hidden" onclick="manualCatalogOpen()">+ ΚΑΤΑΧΩΡΙΣΗ / ΕΠΕΞΕΡΓΑΣΙΑ ΥΛΙΚΩΝ ΣΥΜΒΑΣΗΣ</button></div>
   <div class="readonly-note" id="modeNote">Εισαγωγή από Excel — ενεργοποίησε τις καταχωρίσεις μετά τον έλεγχο.</div>
@@ -274,10 +291,7 @@ body.initial-loading #initialScreen{display:block;position:fixed;inset:0;backgro
   </section>
   <div class="no-print hidden" id="receiptActions" style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px">
     <button class="green" id="toggleEntryButton" type="button" aria-expanded="false" aria-controls="simpleReceiptPanel bulkReceiptPanel" onclick="toggleReceiptEntry()">+ ΑΝΟΙΓΜΑ ΚΑΤΑΧΩΡΙΣΗΣ</button>
-    <button class="purple" id="toggleReportsButton" type="button" aria-expanded="false" aria-controls="summaryPanel" onclick="toggleReceiptsArea('reports')">▤ ΣΥΓΚΕΝΤΡΩΤΙΚΟΣ ΠΙΝΑΚΑΣ</button>
-    <button class="purple" id="toggleHistoryButton" type="button" aria-expanded="false" aria-controls="historyPanel" onclick="toggleReceiptsArea('history')">▤ ΙΣΤΟΡΙΚΟ ΠΑΡΑΛΑΒΩΝ</button>
-    
-    <button class="gray" type="button" onclick="exportAppExcel()" id="bulkExportButton">ΛΗΨΗ EXCEL — ΠΑΡΑΛΑΒΕΣ ΚΑΙ ΥΠΟΛΟΙΠΑ</button>
+    <details class="pro-menu"><summary>Πίνακες / Ιστορικό</summary><div class="pro-items"><div class="pro-menu-label">ΠΡΟΒΟΛΗ ΚΑΙ ΕΞΑΓΩΓΗ</div><button class="purple" id="toggleReportsButton" type="button" aria-expanded="false" aria-controls="summaryPanel" onclick="toggleReceiptsArea('reports')">▤ ΣΥΓΚΕΝΤΡΩΤΙΚΟΣ ΠΙΝΑΚΑΣ</button><button class="purple" id="toggleHistoryButton" type="button" aria-expanded="false" aria-controls="historyPanel" onclick="toggleReceiptsArea('history')">▤ ΙΣΤΟΡΙΚΟ ΠΑΡΑΛΑΒΩΝ</button><button class="gray" type="button" onclick="exportAppExcel()" id="bulkExportButton">ΛΗΨΗ EXCEL — ΠΑΡΑΛΑΒΕΣ ΚΑΙ ΥΠΟΛΟΙΠΑ</button></div></details>
   </div>
   <section class="panel no-print hidden" id="bulkReceiptPanel">
     <div class="panel-title">ΚΑΤΑΧΩΡΙΣΗ ΠΑΡΑΛΑΒΗΣ — ΟΛΑ ΤΑ ΥΛΙΚΑ ΚΑΙ ΠΡΟΑΙΡΕΣΗ</div>
@@ -2483,5 +2497,13 @@ document.addEventListener('focusin',e=>{const a=e.target;if(!isReceiptCurrency(a
 document.addEventListener('focusout',e=>{if(isReceiptCurrency(e.target))formatReceiptCurrency(e.target);});
 </script>
 <style>#appMoney,.bulk-money,[data-field="unitPrice"],[data-field="openingNet"]{text-align:right;font-variant-numeric:tabular-nums}</style>
+
+<script>
+(()=>{
+ document.addEventListener('click',e=>{for(const d of document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]')){if(!d.contains(e.target)||(e.target.closest('button')&&d.contains(e.target)))d.open=false;}});
+ document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details.pro-menu[open],details.settings-menu[open]')){document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]').forEach(x=>{if(x!==d)x.open=false;});const p=d.querySelector('.pro-items,.settings-items');if(p){p.style.left='';p.style.right='';if(p.getBoundingClientRect().right>innerWidth-8){p.style.left='auto';p.style.right='0';}}}},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]').forEach(d=>d.open=false);});
+})();
+</script>
 </body>
 </html>
