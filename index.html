@@ -679,7 +679,7 @@ body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{dis
 </head>
 <body class="collaborator">
 <header>
-  <h1>ΔΗΜΟΣ ΠΑΤΡΕΩΝ – Μελέτες και Συμβάσεις <small style="font-size:12px;opacity:.8">TURBO</small></h1>
+  <h1>ΔΗΜΟΣ ΠΑΤΡΕΩΝ – Μελέτες και Συμβάσεις <small style="font-size:12px;opacity:.8">TURBO • ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ V3</small></h1>
   <p>Κοινή διαχείριση συμβάσεων και παραλαβών μέσω OneDrive</p>
 </header>
 
@@ -2506,20 +2506,13 @@ const BUDGET_COLUMNS=[
  ['ΠΛΗΡΩΘΕΝΤΑ','ΠΛΗΡΩΘΕΝΤΑ'],
  ['ΑΔΙΑΘΕΤΗ ΠΙΣΤΩΣΗ','ΑΔΙΑΘΕΤΗ ΠΙΣΤΩΣΗ','ΑΔΙΑΘΕΤΕΣ ΠΙΣΤΩΣΕΙΣ']
 ];
-let budgetKind=null,budgetRows=[],budgetBusy=false,budgetETag=null,budgetLoader=null;
+let budgetKind=null,budgetRows=[],budgetBusy=false,budgetETag=null;
 const budEl=id=>document.getElementById(id);
 const budgetNorm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
 const budgetEuro=new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR'});
-const budgetURL=k=>GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+BUDGETS[k].file);
-function budgetLibrary(){
- if(window.XLSX)return Promise.resolve(window.XLSX);
- if(!budgetLoader)budgetLoader=new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
-  s.onload=()=>window.XLSX?resolve(window.XLSX):reject(Error('Δεν φορτώθηκε η βιβλιοθήκη Excel.'));
-  s.onerror=()=>{s.remove();reject(Error('Αδυναμία φόρτωσης της βιβλιοθήκης Excel. Ελέγξτε τη σύνδεση.'));};document.head.appendChild(s);
- }).catch(e=>{budgetLoader=null;throw e;});
- return budgetLoader;
-}
+const budgetURL=k=>workspaceURL(workspace())+':/'+encodeURIComponent(BUDGETS[k].file);
+async function budgetRequest(url,opt={}){const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),25000);try{return await graph(url,{...opt,signal:ctrl.signal});}catch(e){if(e.name==='AbortError')throw Error('Το OneDrive δεν απάντησε εντός 25 δευτερολέπτων.');throw e;}finally{clearTimeout(timer);}}
+async function budgetGraphError(r,step){let detail='';try{const j=await r.json();detail=j.error?.message||j.error?.code||'';}catch{}return Error(step+' — HTTP '+r.status+(detail?' — '+detail:''));}
 function budgetNumber(v){
  if(v===null||v===undefined||String(v).trim()==='')return null;
  if(typeof v==='number'){if(Number.isFinite(v))return v;throw Error('Μη έγκυρο ποσό');}
@@ -2564,7 +2557,59 @@ function budgetParse(book,X){
  }
  throw Error('Δεν βρέθηκαν όλες οι απαιτούμενες στήλες'+(bestSheet?' στο φύλλο '+bestSheet:'')+'. Λείπουν: '+BUDGET_COLUMNS.filter((_,i)=>best[i]===undefined||best[i]<0).map(c=>c[0]).join(', '));
 }
-async function budgetReadBuffer(buffer){const X=await budgetLibrary();return budgetParse(X.read(buffer,{type:'array',cellText:true}),X);}
+// Local XLSX reader: no CDN or external Excel library required.
+async function budgetReadBuffer(buffer){
+ const bytes=new Uint8Array(buffer),dv=new DataView(buffer);let end=-1;
+ for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50&&i+22+dv.getUint16(i+20,true)===bytes.length){end=i;break;}
+ if(end<0)throw Error('Το αρχείο δεν είναι έγκυρο XLSX (ZIP).');
+ const count=dv.getUint16(end+10,true);let offset=dv.getUint32(end+16,true);const entries=new Map();let total=0;
+ if(count>10000)throw Error('Υπερβολικά πολλά στοιχεία XLSX.');
+ for(let i=0;i<count;i++){
+  if(offset+46>bytes.length||dv.getUint32(offset,true)!==0x02014b50)throw Error('Κατεστραμμένος κατάλογος XLSX.');
+  const flags=dv.getUint16(offset+8,true),method=dv.getUint16(offset+10,true),size=dv.getUint32(offset+20,true),unpacked=dv.getUint32(offset+24,true),n=dv.getUint16(offset+28,true),extra=dv.getUint16(offset+30,true),comment=dv.getUint16(offset+32,true),pos=dv.getUint32(offset+42,true);
+  if(offset+46+n+extra+comment>bytes.length)throw Error('Κατεστραμμένος κατάλογος XLSX.');
+  const name=new TextDecoder().decode(bytes.subarray(offset+46,offset+46+n));entries.set(name,{flags,method,size,unpacked,pos});offset+=46+n+extra+comment;
+ }
+ async function xml(path){
+  const e=entries.get(path);if(!e)throw Error('Λείπει στοιχείο Excel: '+path);
+  if(e.flags&1)throw Error('Το Excel είναι κρυπτογραφημένο.');
+  if(e.unpacked>40*1024*1024||(total+=e.unpacked)>100*1024*1024)throw Error('Το αποσυμπιεσμένο Excel είναι υπερβολικά μεγάλο.');
+  if(e.pos+30>bytes.length||dv.getUint32(e.pos,true)!==0x04034b50)throw Error('Κατεστραμμένο στοιχείο XLSX.');
+  const start=e.pos+30+dv.getUint16(e.pos+26,true)+dv.getUint16(e.pos+28,true);
+  if(start+e.size>bytes.length)throw Error('Ελλιπές στοιχείο XLSX.');
+  let data=bytes.subarray(start,start+e.size);
+  if(e.method===8){
+   if(typeof DecompressionStream==='undefined')throw Error('Χρειάζεται ενημερωμένος Chrome ή Edge.');
+   const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();let parts=[],length=0;
+   try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>e.unpacked||length>40*1024*1024)throw Error('Μη έγκυρο μέγεθος XLSX.');parts.push(value);}}finally{await reader.cancel();}
+   data=new Uint8Array(length);let k=0;for(const part of parts){data.set(part,k);k+=part.length;}
+  }else if(e.method!==0)throw Error('Μη υποστηριζόμενη συμπίεση XLSX.');
+  if(data.length!==e.unpacked)throw Error('Ελλιπής αποσυμπίεση XLSX.');
+  const d=new DOMParser().parseFromString(new TextDecoder().decode(data),'application/xml');if(d.getElementsByTagName('parsererror').length)throw Error('Μη έγκυρο XML στο '+path);return d;
+ }
+ const all=(n,t)=>Array.from(n.getElementsByTagNameNS('*',t));const first=(n,t)=>all(n,t)[0];
+ const rich=n=>all(n,'t').filter(t=>t.parentElement?.localName!=='rPh').map(t=>t.textContent).join('');
+ const workbook=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
+ const relMap=new Map(all(rels,'Relationship').filter(r=>r.getAttribute('TargetMode')!=='External').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+ function resolvePath(target){if(!target)throw Error('Δεν βρέθηκε φύλλο Excel.');const path=target.startsWith('/')?target.slice(1):'xl/'+target;const result=[];for(const part of path.split('/')){if(part==='..')result.pop();else if(part&&part!=='.')result.push(part);}return result.join('/');}
+ let strings=[];const ss=all(rels,'Relationship').find(r=>r.getAttribute('Type')?.endsWith('/sharedStrings'));if(ss)strings=all(await xml(resolvePath(ss.getAttribute('Target'))),'si').map(rich);
+ let formats=[],custom=new Map();const st=all(rels,'Relationship').find(r=>r.getAttribute('Type')?.endsWith('/styles'));if(st){const d=await xml(resolvePath(st.getAttribute('Target')));for(const n of all(d,'numFmt'))custom.set(n.getAttribute('numFmtId'),n.getAttribute('formatCode'));const xf=first(d,'cellXfs');if(xf)formats=all(xf,'xf').map(n=>n.getAttribute('numFmtId'));}
+ const book={SheetNames:[],Sheets:Object.create(null)};
+ const coord=a=>{const m=/^([A-Z]+)([1-9]\d*)$/.exec(a||'');if(!m)return null;let c=0;for(const l of m[1])c=c*26+l.charCodeAt(0)-64;return {r:Number(m[2])-1,c:c-1};};
+ const encode_cell=({r,c})=>{let s='';for(c++;c>0;c=Math.floor((c-1)/26))s=String.fromCharCode(65+(c-1)%26)+s;return s+(r+1);};
+ for(const sheet of all(workbook,'sheet')){
+  const name=sheet.getAttribute('name'),rid=sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sheet.getAttribute('r:id');
+  const doc=await xml(resolvePath(relMap.get(rid))),sh=Object.create(null);let maxR=0,maxC=0;
+  for(const node of all(doc,'c')){
+   const ref=node.getAttribute('r'),p=coord(ref);if(!p)continue;
+   const t=node.getAttribute('t')||'n',v=first(node,'v'),f=first(node,'f');let value,w;
+   if(t==='inlineStr')value=rich(node);else if(v){if(t==='s'){value=strings[Number(v.textContent)];if(value===undefined)throw Error('Μη έγκυρη αναφορά κειμένου Excel.');}else if(t==='n'){value=v.textContent.trim()===''?undefined:Number(v.textContent);const fmt=custom.get(formats[Number(node.getAttribute('s')||0)]);if(typeof value==='number'&&Number.isInteger(value)&&/^0+$/.test(fmt||''))w=String(value).padStart(fmt.length,'0');}else value=v.textContent;}
+   if(value===undefined&&!f)continue;sh[ref]={v:value,w,t,f:f?.textContent};maxR=Math.max(maxR,p.r);maxC=Math.max(maxC,p.c);
+  }
+  sh['!ref']='A1:'+encode_cell({r:maxR,c:maxC});book.SheetNames.push(name);book.Sheets[name]=sh;
+ }
+ return budgetParse(book,{utils:{encode_cell,decode_range:r=>{const [a,b]=r.split(':');return {s:coord(a),e:coord(b||a)};}}});
+}
 function budgetStatus(message){budEl('budgetStatus').textContent=message;}
 function budgetRender(){
  const q=budgetNorm(budEl('budgetSearch').value);const rows=budgetRows.filter(r=>!q||budgetNorm(r[0]).includes(q)||budgetNorm(r[1]).includes(q));
@@ -2583,13 +2628,13 @@ async function refreshBudget(force=false){
  if(!budgetKind||budgetBusy||!budEl('budgetDialog').open)return;
  budgetSetBusy(true);const kind=budgetKind;
  try{
-  const url=budgetURL(kind);const meta=await graph(url);
+  const url=budgetURL(kind);const meta=await budgetRequest(url);
   if(meta.status===404){budgetRows=[];budgetETag=null;budgetRender();budEl('budgetUpdated').textContent='';budgetStatus('Δεν έχει ανεβεί ακόμη προϋπολογισμός.');return;}
-  if(!meta.ok)throw Error('Αδυναμία ανάγνωσης — HTTP '+meta.status);
+  if(!meta.ok)throw await budgetGraphError(meta,'Ανάγνωση OneDrive');
   const m=await meta.json();if(!force&&m.eTag&&m.eTag===budgetETag)return;
   budgetStatus('Φόρτωση Excel…');
   const download=m['@microsoft.graph.downloadUrl'];
-  const res=download&&/^https:\/\//i.test(download)?await fetch(download,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}):await graph(url+':/content');if(!res.ok)throw Error('Αδυναμία λήψης Excel — HTTP '+res.status);
+  const res=download&&/^https:\/\//i.test(download)?await fetch(download,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}):await budgetRequest(url+':/content');if(!res.ok)throw await budgetGraphError(res,'Λήψη Excel');
   const parsed=await budgetReadBuffer(await res.arrayBuffer());budgetRows=parsed.rows;budgetETag=m.eTag||null;budgetRender();
   budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+(m.lastModifiedDateTime?new Date(m.lastModifiedDateTime).toLocaleString('el-GR'):'—')+' | Φύλλο: '+parsed.sheet;
   budgetStatus('Προβολή τρέχοντος προϋπολογισμού.');
@@ -2599,21 +2644,24 @@ async function uploadBudget(input){
  const file=input.files?.[0];input.value='';if(!file||!budgetKind||budgetBusy)return;
  if(!workspaceAdmin||!workspace()){alert('Μόνο ο διαχειριστής μπορεί να ενημερώνει τον προϋπολογισμό.');return;}
  if(!/\.xlsx$/i.test(file.name)||file.size>20*1024*1024){alert('Επιλέξτε αρχείο .xlsx έως 20 MB.');return;}
- const kind=budgetKind;budgetSetBusy(true);let saved=false;
+ const kind=budgetKind;budgetSetBusy(true);let saved=false,stage='Ανάγνωση Excel';
  try{
   budgetStatus('Έλεγχος Excel πριν την αντικατάσταση…');const bytes=await file.arrayBuffer();const parsed=await budgetReadBuffer(bytes);
+  stage='Επιβεβαίωση αντικατάστασης';
   if(!confirm(BUDGETS[kind].title+'\n'+file.name+' — '+parsed.rows.length+' εγγραφές.\n\nΝα αντικατασταθεί ο προηγούμενος προϋπολογισμός αυτής της κατηγορίας;')){budgetStatus('Η αντικατάσταση ακυρώθηκε.');return;}
   if(!workspaceAdmin||!workspace()||!(await getAccount()))throw Error('Δεν υπάρχει ενεργή σύνδεση διαχειριστή.');
-  const url=budgetURL(kind);const meta=await graph(url+'?$select=id,eTag');
-  if(!meta.ok&&meta.status!==404)throw Error('Αδυναμία ελέγχου του προηγούμενου αρχείου — HTTP '+meta.status);
+  stage='Έλεγχος πρόσβασης OneDrive';
+  const url=budgetURL(kind);const meta=await budgetRequest(url+'?$select=id,eTag');
+  if(!meta.ok&&meta.status!==404)throw await budgetGraphError(meta,'Έλεγχος προηγούμενου αρχείου');
   const headers={'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
-  if(meta.ok){const m=await meta.json();if(m.eTag)headers['If-Match']=m.eTag;}
-  budgetStatus('Αποθήκευση στο OneDrive…');
-  const res=await graph(url+':/content',{method:'PUT',headers,body:bytes});if(!res.ok)throw Error('Δεν αποθηκεύτηκε — HTTP '+res.status);
+  let target=url+':/content';
+  if(meta.ok){const m=await meta.json();if(m.eTag)headers['If-Match']=m.eTag;if(m.id)target=driveItemURL(workspace().driveId,m.id)+'/content';}
+  stage='Αποθήκευση OneDrive';budgetStatus('Αποθήκευση στο OneDrive…');
+  const res=await budgetRequest(target,{method:'PUT',headers,body:file});if(!res.ok)throw await budgetGraphError(res,'Αποθήκευση Excel');
   const m=await res.json();saved=true;budgetRows=parsed.rows;budgetETag=m.eTag||null;budEl('budgetSearch').value='';budgetRender();
   budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+new Date(m.lastModifiedDateTime||Date.now()).toLocaleString('el-GR')+' | Φύλλο: '+parsed.sheet;
   budgetStatus('Ο νέος προϋπολογισμός αποθηκεύτηκε και αντικατέστησε τον προηγούμενο αυτής της κατηγορίας.');
- }catch(e){budgetStatus('ΣΦΑΛΜΑ: '+e.message+' — ελέγξτε με ΑΝΑΝΕΩΣΗ την κατάσταση του αρχείου.');}finally{budgetSetBusy(false);}
+ }catch(e){const msg='ΣΦΑΛΜΑ ['+stage+']: '+e.message;budgetStatus(msg);alert(msg);}finally{budgetSetBusy(false);}
  if(saved)await refreshBudget(false);
 }
 budEl('budgetDialog').addEventListener('cancel',e=>{if(budgetBusy)e.preventDefault();});
