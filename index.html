@@ -2494,14 +2494,14 @@ const BUDGETS=Object.freeze({
   reciprocal:{title:'ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΑΝΤΑΠΟΔΟΤΙΚΩΝ',file:'budget-reciprocal.xlsx'}
 });
 const BUDGET_COLUMNS=[
- ['ΚΩΔΙΚΟΣ ΑΛΕ','ΚΩΔΙΚΟΣ ΑΛΕ','ΑΛΕ','ΚΩΔΙΚΟΣ','ΚΩΔΙΚΟΣ Α.Λ.Ε.'],
+ ['ΚΩΔΙΚΟΣ ΑΛΕ','ΚΩΔΙΚΟΣ ΑΛΕ','ΑΛΕ','ΚΩΔΙΚΟΣ','ΚΩΔΙΚΟΣ Α.Λ.Ε.','Κ.Α. ΠΡΟΫΠ.','Κ.Α. ΠΡΟΫΠΟΛΟΓΙΣΜΟΥ','ΚΩΔΙΚΟΣ Α.Λ.Ε. / Κ.Α.'],
  ['ΤΙΤΛΟΣ ΔΑΠΑΝΩΝ','ΤΙΤΛΟΣ ΔΑΠΑΝΗΣ','ΤΙΤΛΟΣ ΔΑΠΑΝΩΝ','ΠΕΡΙΓΡΑΦΗ','ΤΙΤΛΟΣ','ΠΕΡΙΓΡΑΦΗ ΔΑΠΑΝΗΣ'],
- ['ΑΡΧΙΚΑ ΠΡΟΫΠΟΛΟΓΙΣΘΕΝΤΑ','ΑΡΧΙΚΑ ΠΡΟΥΠΟΛΟΓΙΣΘΕΝΤΑ','ΑΡΧΙΚΟΣ ΠΡΟΥΠΟΛΟΓΙΣΜΟΣ','ΠΡΟΥΠΟΛΟΓΙΣΘΕΝΤΑ'],
+ ['ΑΡΧΙΚΑ ΠΡΟΫΠΟΛΟΓΙΣΘΕΝΤΑ','ΑΡΧΙΚΑ ΠΡΟΥΠΟΛΟΓΙΣΘΕΝΤΑ','ΑΡΧΙΚΟΣ ΠΡΟΥΠΟΛΟΓΙΣΜΟΣ','ΠΡΟΥΠΟΛΟΓΙΣΘΕΝΤΑ','ΑΡΧΙΚΑ ΠΡΟΫΠ/ΝΤΑ'],
  ['ΑΝΑΜΟΡΦΩΣΕΙΣ','ΑΝΑΜΟΡΦΩΣΕΙΣ'],
- ['ΤΕΛΙΚΟΣ ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ','ΤΕΛΙΚΟΣ ΠΡΟΥΠΟΛΟΓΙΣΜΟΣ','ΤΕΛΙΚΑ ΠΡΟΥΠΟΛΟΓΙΣΘΕΝΤΑ','ΔΙΑΜΟΡΦΩΘΕΝΤΑ','ΔΙΑΜΟΡΦΩΜΕΝΟΣ ΠΡΟΥΠΟΛΟΓΙΣΜΟΣ'],
+ ['ΤΕΛΙΚΟΣ ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ','ΤΕΛΙΚΟΣ ΠΡΟΥΠΟΛΟΓΙΣΜΟΣ','ΤΕΛΙΚΑ ΠΡΟΥΠΟΛΟΓΙΣΘΕΝΤΑ','ΔΙΑΜΟΡΦΩΘΕΝΤΑ','ΔΙΑΜΟΡΦΩΜΕΝΟΣ ΠΡΟΥΠΟΛΟΓΙΣΜΟΣ','ΤΕΛΙΚΟΣ ΠΡΟΫΠ/ΣΜΟΣ'],
  ['ΔΕΣΜΕΥΘΕΝΤΑ','ΔΕΣΜΕΥΘΕΝΤΑ'],
  ['ΤΙΜΟΛΟΓΗΘΕΝΤΑ','ΤΙΜΟΛΟΓΗΘΕΝΤΑ'],
- ['ΤΙΜΟΛΟΓΗΘΕΝΤΑ ΜΗ ΕΝΤΑΛΘΕΝΤΑ','ΤΙΜΟΛΟΓΗΘΕΝΤΑ ΜΗ ΕΝΤΑΛΘΕΝΤΑ'],
+ ['ΤΙΜΟΛΟΓΗΘΕΝΤΑ ΜΗ ΕΝΤΑΛΘΕΝΤΑ','ΤΙΜΟΛ. ΜΗ ΕΝΤΑΛΘΕΝΤΑ'],
  ['ΕΝΤΑΛΘΕΝΤΑ','ΕΝΤΑΛΘΕΝΤΑ'],
  ['ΠΛΗΡΩΘΕΝΤΑ','ΠΛΗΡΩΘΕΝΤΑ'],
  ['ΑΔΙΑΘΕΤΗ ΠΙΣΤΩΣΗ','ΑΔΙΑΘΕΤΗ ΠΙΣΤΩΣΗ','ΑΔΙΑΘΕΤΕΣ ΠΙΣΤΩΣΕΙΣ']
@@ -2547,14 +2547,15 @@ function budgetParse(book,X){
    const rows=[];
    for(let j=r+1;j<=rg.e.r;j++){
     const codeCell=cell(j,idx[0]),titleCell=cell(j,idx[1]);
-    const code=String(codeCell?.w??codeCell?.v??'').trim();
+    const code=String(typeof codeCell?.v==='string'?codeCell.v:(codeCell?.w??codeCell?.v??'')).trim();
     const title=String(titleCell?.v??'').trim();
-    if(!code&&!title)continue;
+    // Ignore report headings, subtotals and page footers: only actual coded expenditure rows.
+    if(!code||!title)continue;
     if(aliases[0].has(budgetNorm(code))&&aliases[1].has(budgetNorm(title)))continue;
     const raw=idx.slice(2).map(c=>cell(j,c));
-    if(raw.every(c=>c?.v===undefined||c?.v==='')&&!code)continue;
+    if(raw.every(c=>c?.v===undefined||c?.v===null||c?.v===''))continue;
     let nums;try{nums=raw.map(c=>{if(c?.t==='e'||(c?.f&&c.v===undefined))throw Error('Μη διαθέσιμο αποτέλεσμα τύπου Excel');return budgetNumber(c?.v);});}catch(e){throw Error(name+' — γραμμή '+(j+1)+': '+e.message);}
-    if(!code&&nums.every(v=>v===null))continue;
+    if(nums.every(v=>v===null))continue;
     rows.push([code,title,...nums]);
    }
    if(!rows.length)throw Error('Δεν βρέθηκαν εγγραφές κάτω από τις επικεφαλίδες.');
@@ -2582,11 +2583,13 @@ async function refreshBudget(force=false){
  if(!budgetKind||budgetBusy||!budEl('budgetDialog').open)return;
  budgetSetBusy(true);const kind=budgetKind;
  try{
-  const url=budgetURL(kind);const meta=await graph(url+'?$select=id,eTag,lastModifiedDateTime');
+  const url=budgetURL(kind);const meta=await graph(url);
   if(meta.status===404){budgetRows=[];budgetETag=null;budgetRender();budEl('budgetUpdated').textContent='';budgetStatus('Δεν έχει ανεβεί ακόμη προϋπολογισμός.');return;}
   if(!meta.ok)throw Error('Αδυναμία ανάγνωσης — HTTP '+meta.status);
   const m=await meta.json();if(!force&&m.eTag&&m.eTag===budgetETag)return;
-  budgetStatus('Φόρτωση Excel…');const res=await graph(url+':/content');if(!res.ok)throw Error('HTTP '+res.status);
+  budgetStatus('Φόρτωση Excel…');
+  const download=m['@microsoft.graph.downloadUrl'];
+  const res=download&&/^https:\/\//i.test(download)?await fetch(download,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}):await graph(url+':/content');if(!res.ok)throw Error('Αδυναμία λήψης Excel — HTTP '+res.status);
   const parsed=await budgetReadBuffer(await res.arrayBuffer());budgetRows=parsed.rows;budgetETag=m.eTag||null;budgetRender();
   budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+(m.lastModifiedDateTime?new Date(m.lastModifiedDateTime).toLocaleString('el-GR'):'—')+' | Φύλλο: '+parsed.sheet;
   budgetStatus('Προβολή τρέχοντος προϋπολογισμού.');
