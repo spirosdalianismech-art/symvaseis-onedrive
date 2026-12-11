@@ -676,40 +676,55 @@ body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{dis
 .budget-scroll{max-height:68vh;overflow:auto;margin:8px 14px 16px;border:1px solid #d5dce5;border-radius:6px}
 #budgetTable{width:100%;min-width:1550px;border-collapse:separate;border-spacing:0;font-size:12px}#budgetTable th{position:sticky;top:0;z-index:2;background:#17365d;color:white;white-space:normal;padding:11px 9px;text-align:right;min-width:105px}#budgetTable th:first-child,#budgetTable th:nth-child(2){text-align:left}#budgetTable th:nth-child(2){min-width:300px}#budgetTable td{padding:8px 9px;border-bottom:1px solid #e1e6ec;white-space:normal;vertical-align:top}#budgetTable tbody tr:nth-child(even){background:#f1f5f9}#budgetTable tbody tr:hover{background:#e0f2fe}#budgetTable td:first-child{white-space:nowrap;font-weight:700}#budgetTable td.budget-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#budgetTable td.budget-low{background:#fee2e2;color:#991b1b;font-weight:700}
 </style>
+<style>
+@media screen {
+:root{--navy:#102b46;--blue:#175b85;--ink:#17283f;--muted:#60748a;--line:#dce5ed;--surface:#f3f6fa;--teal:#176c65}
+body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--surface);color:var(--ink);font-size:13px}
+header{background:var(--navy);padding:19px 28px;border-bottom:1px solid #264660;display:flex;flex-direction:column;justify-content:center;min-height:80px}
+header h1{font-size:22px;letter-spacing:-.4px;line-height:1.35}header p{font-size:12px;color:#b9cede;opacity:1}header h1 small{font-weight:500;letter-spacing:.25px;color:#b9cede;margin-left:10px}
+.topbar,.toolbar{background:white;border-bottom:1px solid var(--line);box-shadow:0 3px 12px #102b4609;padding:12px 24px;gap:8px;z-index:25}
+button,select,input,textarea{font-family:inherit;font-size:13px}button{border-radius:8px;transition:background .12s,box-shadow .12s;padding:9px 13px;font-weight:650}button:hover:not(:disabled){opacity:1;filter:brightness(.96)}button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #3386be;outline-offset:2px}
+.btn-blue,.blue,.btn-purple,.purple{background:var(--blue);color:white}.btn-green,.green{background:var(--teal);color:white}.btn-gray,.gray{background:white;color:#314962;border:1px solid #d5e0e9}.btn-red,.red{background:#a93939;color:white}.orange{background:#9e681b;color:white}
+input,select,textarea{border:1px solid #d1dce7;border-radius:8px;padding:9px 11px;background:white;color:var(--ink)}input[type=checkbox]{accent-color:#175b85}input[type=search]{text-transform:none}
+.container{max-width:none;padding:22px 26px 30px}.cards{gap:14px;margin-bottom:18px}.card,.panel,.contract-head,.onedrive-storage{border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px #18394b08;background:white}.card{padding:18px 19px}.card .label{font-size:12px;color:var(--muted);font-weight:600}.card .value{font-size:clamp(18px,1.65vw,26px);font-weight:750;letter-spacing:-.65px;font-variant-numeric:tabular-nums;color:var(--navy)}#balanceCard,#remainingWithVat,#remainingNet{color:var(--teal)}
+#status{background:#e8f1f8;border:1px solid #d5e4ef;color:#284f6d;border-radius:9px;margin-bottom:10px;font-size:12px;padding:10px 13px}.panel-title{background:#f8fafc!important;color:var(--ink)!important;font-size:14px;font-weight:700;border-bottom:1px solid var(--line);padding:15px 18px}.panel{margin-bottom:16px}.table-wrap{border-radius:0 0 11px 11px}th{background:#edf3f8;color:#28465e;border-bottom:1px solid #cad9e5;font-size:11px;font-weight:750;letter-spacing:.1px;padding:11px 9px}td{font-size:12px;line-height:1.45;padding:10px 9px;border-bottom:1px solid #e6edf3;font-variant-numeric:tabular-nums}.num{text-align:right}tbody tr:hover>td{box-shadow:inset 0 1px #b8d1e4,inset 0 -1px #b8d1e4}.badge{font-size:11px;letter-spacing:.05px;padding:5px 9px;border-radius:20px}.muted{color:var(--muted)}
+dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shadow:0 24px 80px #102b464d!important;max-height:94vh}dialog::backdrop{background:#102b4678;backdrop-filter:blur(2px)}.dialog-head,.budget-head{background:var(--navy);padding:20px 24px}.dialog-head h2,.budget-head h2{font-size:21px;letter-spacing:-.3px}.dialog-body{padding:24px}.dialog-actions{border-top:1px solid var(--line);background:#f8fafc;padding:15px 22px}.form-grid{gap:16px}dialog input:not([type=checkbox]),dialog select,dialog textarea{max-width:100%}
+.pro-menu,.settings-menu{position:relative;display:inline-block;flex:none}.pro-menu>summary,.settings-menu>summary{list-style:none;cursor:pointer;background:white;border:1px solid #d7e1eb;border-radius:8px;color:#314962;padding:9px 12px;font-weight:650;white-space:nowrap;user-select:none}.pro-menu>summary::-webkit-details-marker,.settings-menu>summary::-webkit-details-marker{display:none}.pro-menu>summary:after,.settings-menu>summary:after{content:' ▾';color:#6e8295;margin-left:5px}.pro-menu[open]>summary,.settings-menu[open]>summary{background:#e8f1f8;border-color:#aec6da;color:#175b85}.pro-items,.settings-items{position:absolute;top:calc(100% + 7px);left:0;right:auto;min-width:245px;width:max-content;max-width:min(390px,90vw);border:1px solid #dce5ed;border-radius:11px;background:white;box-shadow:0 14px 36px #102b4629;padding:7px;display:grid;gap:4px;z-index:80}.pro-items button,.settings-items button{width:100%;text-align:left;white-space:normal;background:#fff!important;color:#29445b!important;border:0;padding:11px 12px;line-height:1.4}.pro-items button:hover,.settings-items button:hover{background:#e8f1f8!important}.pro-items .btn-red,.settings-items .btn-red{color:#a93939!important}.pro-items .dept-filter{display:flex;white-space:nowrap;margin:0;padding:9px;background:#f8fafc;border:0}.pro-menu-label{font-size:10px;font-weight:750;letter-spacing:.7px;color:#71869b;padding:7px 10px}.pro-navrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding-bottom:10px;border-bottom:1px solid #e5ecf2}.pro-navrow .pro-end{margin-left:auto}.pro-navrow .pro-menu:last-child .pro-items,.pro-navrow .settings-menu .settings-items{left:auto;right:0}.pro-filterrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.pro-filterrow #searchInput{flex:1;min-width:240px;max-width:480px}.pro-pagehead{display:flex;justify-content:space-between;align-items:center;margin:0 0 18px;gap:12px}.pro-pagehead h2{font-size:26px;margin:0 0 4px;letter-spacing:-.6px}.pro-pagehead p{margin:0;color:var(--muted);font-size:13px}.pro-pagehead small{display:block;color:#71869b;font-size:10px;font-weight:700;letter-spacing:.7px;margin-bottom:8px}.pro-panelhead{display:flex;justify-content:space-between;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line);font-size:15px;font-weight:700}.pro-link{background:white;color:#314962;border:1px solid #d7e1eb;border-radius:8px;text-decoration:none;padding:9px 12px;font-weight:650;display:inline-block}.pro-link:hover{background:#e8f1f8}
+@media(max-width:850px){.container{padding:14px 10px}.topbar,.toolbar{padding:9px 10px}.pro-navrow .pro-end{margin-left:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}.pro-pagehead{flex-wrap:wrap}.pro-items,.settings-items{max-width:90vw}header{padding:15px}header h1{font-size:18px}}
+}
+@media print{.pro-menu,.pro-navrow,.pro-filterrow,.pro-pagehead,.pro-panelhead,.pro-rowtrigger{display:none!important}}
+
+@media screen{
+.workflow-tabs{background:none;padding:0;gap:5px}.workflow-tabs button{background:white;color:#53657a;padding:10px 14px;border:1px solid transparent}.workflow-tabs button[aria-pressed=true]{background:#e8f1f8;color:#175b85;border-color:#d0e0ec}.pro-navrow #openReceiptsBtn{background:white;color:#314962;border:1px solid #d7e1eb}.budget-nav{background:white!important;color:#29445b!important}.pro-pagehead #newWorkflowRecord{white-space:nowrap}.onedrive-storage{margin:17px 0!important}.panel:has(>.pro-panelhead){overflow:visible}.pro-panelhead .pro-items{left:auto;right:0;min-width:235px;max-height:65vh;overflow:auto}.pro-col-label{display:flex;align-items:center;gap:8px;padding:7px;font-size:12px;font-weight:500}.pro-col-label:hover{background:#edf3f8;border-radius:6px}
+#contractsTable>thead>tr>th{background:#edf3f8;color:#28465e}#contractsTable th:first-child,#contractsTable td:first-child,body.studies-view #contractsTable th:first-child,body.studies-view #contractsTable td:first-child{width:85px!important;min-width:85px!important;max-width:85px!important;text-align:center}#contractsTable .pro-rowtrigger{border:1px solid #c9d8e5;color:#28465e;background:white;padding:2px 14px;min-height:31px;font-size:20px;line-height:1}.actions[popover]{display:none!important}.actions[popover]:popover-open{display:grid!important;grid-template-columns:1fr!important;position:fixed;inset:auto;margin:0;min-width:235px;max-width:300px;max-height:65vh;overflow:auto;border:1px solid #d6e1eb;border-radius:11px;background:#fff;box-shadow:0 15px 35px #102b4638;padding:8px;gap:3px;white-space:normal;z-index:100;color:#29445b}.actions[popover] button{grid-row:auto!important;grid-column:auto!important;width:100%;text-align:left;background:white!important;color:#29445b!important;padding:10px 12px;font-size:12px;line-height:1.4;white-space:normal;border:0;min-height:35px}.actions[popover] button:hover{background:#e8f1f8!important}.actions[popover] button[hidden]{display:none!important}#contractsTable .actions[popover] button:disabled{opacity:.5}.contract-red td{background:#fceced!important}.contract-gold td{background:#fff5da!important}
+#budgetDialog{border-radius:15px!important}#budgetDialog .budget-head{background:var(--navy);position:sticky;top:0;z-index:5}#budgetClose{background:#284760;color:white;border:1px solid #45627c}.budget-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 18px 4px}.budget-summary .card{background:#f7fafc;box-shadow:none;padding:15px 18px}.budget-summary .value{font-size:clamp(17px,1.65vw,25px)}#proBudgetFree{color:var(--teal)}#budgetTable th{background:#edf3f8;color:#28465e}#budgetTable td{font-size:12px}#budgetTable .budget-low{color:#a93939;background:#fceced!important}.budget-scroll{max-height:57vh;margin:8px 18px 18px}.budget-tools{padding:14px 18px}
+}
+</style>
+<script>
+function proBudgetSummary(){const sum=i=>budgetRows.reduce((a,r)=>a+(Number.isFinite(r[i])?r[i]:0),0);for(const [id,val] of [['proBudgetTotal',budgetEuro.format(sum(4))],['proBudgetCount',String(budgetRows.length)],['proBudgetFree',budgetEuro.format(sum(10))]])document.getElementById(id).textContent=budgetRows.length?val:'—';}
+function proDecorateRows(){
+ for(const a of document.querySelectorAll('#contractsBody .actions:not([popover])')){
+  if(typeof a.showPopover!=='function')continue;
+  a.setAttribute('popover','auto');const trigger=document.createElement('button');trigger.type='button';trigger.className='pro-rowtrigger';trigger.textContent='⋯';trigger.setAttribute('aria-label','Ενέργειες εγγραφής');trigger.setAttribute('aria-expanded','false');a.before(trigger);
+  for(const b of a.querySelectorAll('button')){if(b.textContent.trim()==='✎')b.textContent='ΕΠΕΞΕΡΓΑΣΙΑ';}
+  trigger.addEventListener('click',()=>{if(a.matches(':popover-open')){a.hidePopover();return;}a.showPopover();const r=trigger.getBoundingClientRect();const m=a.getBoundingClientRect();a.style.left=Math.max(8,Math.min(r.left,innerWidth-m.width-8))+'px';a.style.top=Math.max(8,Math.min(r.bottom+5,innerHeight-m.height-8))+'px';});
+  a.addEventListener('toggle',()=>trigger.setAttribute('aria-expanded',String(a.matches(':popover-open'))));a.addEventListener('click',e=>{if(e.target.closest('button')&&a.matches(':popover-open'))a.hidePopover();});
+ }
+}
+var proColumnState;var proColumnView;
+function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()};const view=document.body.classList.contains('studies-view')?'studies':'contracts';const title=view==='studies'?'Μελέτες':'Συμβάσεις';document.getElementById('proPageTitle').textContent=title;document.getElementById('proPageSub').textContent=view==='studies'?'Παρακολούθηση μελετών και συνδεδεμένων συμβάσεων.':'Παρακολούθηση συμβάσεων, υπολοίπων και προθεσμιών.';document.getElementById('proTableTitle').textContent=view==='studies'?'Μητρώο μελετών':'Μητρώο συμβάσεων';const hs=[...document.querySelectorAll('#contractsTable thead th')];const hidden=proColumnState[view];let st=document.getElementById('proColumnStyles');if(!st){st=document.createElement('style');st.id='proColumnStyles';document.head.append(st);}st.textContent='@media screen{'+[...hidden].map(i=>`#contractsTable tr>*:nth-child(${i}){display:none!important}`).join('')+'}';const box=document.getElementById('proCols');if(proColumnView===view&&box.children.length)return;proColumnView=view;box.replaceChildren();hs.forEach((h,i)=>{if(!i)return;const l=document.createElement('label');l.className='pro-col-label';const c=document.createElement('input');c.type='checkbox';c.checked=!hidden.has(i+1);c.addEventListener('change',()=>{c.checked?hidden.delete(i+1):hidden.add(i+1);proColumns();});l.append(c, h.innerText.replace(/\s+/g,' '));box.append(l);});}
+</script>
 </head>
 <body class="collaborator">
 <header>
-  <h1>ΔΗΜΟΣ ΠΑΤΡΕΩΝ – Μελέτες και Συμβάσεις <small style="font-size:12px;opacity:.8">TURBO • ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ V4</small></h1>
+  <h1>ΔΗΜΟΣ ΠΑΤΡΕΩΝ – Μελέτες και Συμβάσεις <small style="font-size:12px;opacity:.8">PRO • ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ V4</small></h1>
   <p>Κοινή διαχείριση συμβάσεων και παραλαβών μέσω OneDrive</p>
 </header>
 
-<div class="topbar">
-  <button class="btn-blue" onclick="signIn()">Σύνδεση Microsoft</button>
-  <button class="btn-gray" onclick="signOut()">Αποσύνδεση</button>
-  <div class="workflow-tabs" role="group" aria-label="Προβολή εφαρμογής">
+<div class="topbar"><div class="pro-navrow"><div class="workflow-tabs" role="group" aria-label="Προβολή εφαρμογής">
     <button id="studiesTab" type="button" aria-pressed="false" onclick="switchWorkflowView('studies')">ΜΕΛΕΤΕΣ</button>
     <button id="contractsTab" type="button" aria-pressed="true" onclick="switchWorkflowView('contracts')">ΣΥΜΒΑΣΕΙΣ</button>
-  </div>
-  <button class="budget-nav" type="button" onclick="openBudget('direction')">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΔΙΕΥΘΥΝΣΗΣ</button>
-  <button class="budget-nav" type="button" onclick="openBudget('reciprocal')">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΑΝΤΑΠΟΔΟΤΙΚΩΝ</button>
-  <select id="yearFilter" onchange="showYearContracts()"></select>
-  <button id="activeContractsBtn" class="btn-blue" type="button" aria-pressed="false" onclick="toggleActiveContracts()">ΟΛΕΣ ΟΙ ΕΝΕΡΓΕΣ ΣΥΜΒΑΣΕΙΣ</button>
-
-  <label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΤΙΡΙΑΚΩΝ" checked onchange="render()"> ΚΤΙΡΙΑΚΩΝ</label>
-  <label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΟΙΝΟΧΡΗΣΤΩΝ" checked onchange="render()"> ΚΟΙΝΟΧΡΗΣΤΩΝ</label>
-  <label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ" checked onchange="render()"> ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ</label>
-
-  <button id="contractSearchBtn" class="btn-blue" type="button" aria-pressed="false" onclick="toggleContractSearch()">ΑΝΑΖΗΤΗΣΗ ΣΥΜΒΑΣΕΩΝ</button>
-  <input id="contractSearchInput" class="hidden" type="search" placeholder="Συμβάσεις / ονόματα αρχείων" aria-label="Αναζήτηση συμβάσεων όλων των ετών" oninput="scheduleContractRender()" style="min-width:280px">
-  <input id="searchInput" type="search" placeholder="Αναζήτηση παντού / αρχεία..." oninput="scheduleContractRender()">
-  <button id="searchFilesRefresh" class="btn-gray hidden" type="button" onclick="scanSearchFiles(true)">↻ Ανανέωση αρχείων</button>
-  <span id="searchFilesStatus" class="hidden" role="status" aria-live="polite" style="font-size:12px;max-width:320px"></span>
-  <span id="contractPresenceStatus" class="hidden" role="status" style="font-size:12px;color:#475569"></span><button id="contractPresenceRetry" class="btn-gray hidden" type="button" onclick="scanContractFilePresence(true)">↻ Έλεγχος αρχείων σύμβασης</button>
-  <button id="refreshBalancesBtn" class="btn-green" onclick="refreshFromParalaves(true)">↻ Ανανέωση υπολοίπων</button>
-  <button id="openReceiptsBtn" class="btn-purple" onclick="openParalaves()">Παραλαβές</button>
-  <button id="newWorkflowRecord" class="btn-blue" onclick="openNewRecord()">+ Νέα σύμβαση</button>
-  <button class="btn-gray" onclick="window.print()">🖨 Εκτύπωση</button>
-  <details class="settings-menu"><summary>⚙ Ρυθμίσεις</summary><div class="settings-items">
+  </div><details class="pro-menu"><summary>Προϋπολογισμός</summary><div class="pro-items"><div class="pro-menu-label">ΕΠΙΛΟΓΗ ΠΡΟΫΠΟΛΟΓΙΣΜΟΥ</div><button class="budget-nav" type="button" onclick="openBudget('direction')">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΔΙΕΥΘΥΝΣΗΣ</button><button class="budget-nav" type="button" onclick="openBudget('reciprocal')">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΑΝΤΑΠΟΔΟΤΙΚΩΝ</button></div></details><button id="openReceiptsBtn" class="btn-purple" onclick="openParalaves()">Παραλαβές</button><details class="settings-menu"><summary>⚙ Ρυθμίσεις</summary><div class="settings-items">
   <button class="btn-blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button>
   <button class="btn-blue owner-only" type="button" onclick="configureIndexEditor()">ΔΙΚΑΙΩΜΑΤΑ ΥΠΕΥΘΥΝΟΥ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ</button>
   <button class="btn-red owner-only" type="button" onclick="configureDeletionPin()">ΟΡΙΣΜΟΣ / ΑΛΛΑΓΗ ΚΩΔΙΚΟΥ ΔΙΑΓΡΑΦΗΣ</button>
@@ -718,10 +733,33 @@ body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{dis
   <button class="btn-blue owner-only" onclick="migrateExcelReferences()">Σύνδεση Excel με ID</button>
   <button class="btn-green owner-only" type="button" onclick="document.getElementById('studyGroupingInput').click()">ΟΜΑΔΟΠΟΙΗΣΗ ΠΑΛΑΙΩΝ ΜΕΛΕΤΩΝ</button>
   <input id="studyGroupingInput" class="hidden" type="file" accept=".json,application/json" onchange="importStudyGrouping(this)">
-  </div></details>
-</div>
+  </div></details><span class="pro-end"></span><details class="pro-menu"><summary>Λογαριασμός Microsoft</summary><div class="pro-items"><button class="btn-blue" onclick="signIn()">Σύνδεση Microsoft</button><button class="btn-gray" onclick="signOut()">Αποσύνδεση</button></div></details></div><div class="pro-filterrow">
+  
+  
+  
+  
+  
+  <select id="yearFilter" onchange="showYearContracts()"></select>
+  <button id="activeContractsBtn" class="btn-blue" type="button" aria-pressed="false" onclick="toggleActiveContracts()">ΟΛΕΣ ΟΙ ΕΝΕΡΓΕΣ ΣΥΜΒΑΣΕΙΣ</button>
 
-<div class="container">
+  
+  
+  
+
+  <button id="contractSearchBtn" class="btn-blue" type="button" aria-pressed="false" onclick="toggleContractSearch()">ΑΝΑΖΗΤΗΣΗ ΣΥΜΒΑΣΕΩΝ</button>
+  <input id="contractSearchInput" class="hidden" type="search" placeholder="Συμβάσεις / ονόματα αρχείων" aria-label="Αναζήτηση συμβάσεων όλων των ετών" oninput="scheduleContractRender()" style="min-width:280px">
+  <input id="searchInput" type="search" placeholder="Αναζήτηση παντού / αρχεία..." oninput="scheduleContractRender()">
+  <button id="searchFilesRefresh" class="btn-gray hidden" type="button" onclick="scanSearchFiles(true)">↻ Ανανέωση αρχείων</button>
+  <span id="searchFilesStatus" class="hidden" role="status" aria-live="polite" style="font-size:12px;max-width:320px"></span>
+  <span id="contractPresenceStatus" class="hidden" role="status" style="font-size:12px;color:#475569"></span><button id="contractPresenceRetry" class="btn-gray hidden" type="button" onclick="scanContractFilePresence(true)">↻ Έλεγχος αρχείων σύμβασης</button>
+  
+  
+  
+  
+  
+<details class="pro-menu"><summary>Τμήματα</summary><div class="pro-items"><div class="pro-menu-label">ΦΙΛΤΡΟ ΤΜΗΜΑΤΩΝ</div><label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΤΙΡΙΑΚΩΝ" checked onchange="render()"> ΚΤΙΡΙΑΚΩΝ</label><label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΚΟΙΝΟΧΡΗΣΤΩΝ" checked onchange="render()"> ΚΟΙΝΟΧΡΗΣΤΩΝ</label><label class="dept-filter"><input type="checkbox" class="deptCheck" value="ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ" checked onchange="render()"> ΗΛΕΚΤΡΟΦΩΤΙΣΜΟΥ</label></div></details><button id="refreshBalancesBtn" class="btn-green" onclick="refreshFromParalaves(true)">↻ Ανανέωση υπολοίπων</button><button class="btn-gray" onclick="window.print()">🖨 Εκτύπωση</button></div></div>
+
+<div class="container"><div class="pro-pagehead"><div><small>ΔΙΑΧΕΙΡΙΣΗ / ΜΗΤΡΩΟ</small><h2 id="proPageTitle">Συμβάσεις</h2><p id="proPageSub">Παρακολούθηση συμβάσεων, υπολοίπων και προθεσμιών.</p></div><button id="newWorkflowRecord" class="btn-blue" onclick="openNewRecord()">+ Νέα σύμβαση</button></div>
   <div id="status">Πατήστε «Σύνδεση Microsoft».</div>
   <div id="indexRoleInfo" style="font-size:12px;color:#475569;margin:0 0 10px" aria-live="polite"></div>
   <div class="cards">
@@ -739,7 +777,7 @@ body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{dis
     <div class="storage-meter" role="progressbar" aria-label="Χρησιμοποιημένος χώρος" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="onedriveStorageMeter"><div id="onedriveUsedBar"></div></div>
   </section>
   <div class="panel">
-    <div class="table-wrap">
+<div class="pro-panelhead"><span id="proTableTitle">Μητρώο συμβάσεων</span><details class="pro-menu"><summary>Στήλες</summary><div class="pro-items"><div class="pro-menu-label">ΕΜΦΑΝΙΣΗ ΣΤΗΛΩΝ</div><div id="proCols"></div></div></details></div><div class="table-wrap">
       <table id="contractsTable">
         <thead><tr>
           <th>ΕΝΕΡΓΕΙΕΣ</th>
@@ -2088,7 +2126,7 @@ function render(){
   document.getElementById("contractCard").textContent=euro(list.reduce((s,r)=>s+Number(r.contractBudget||0),0));
   document.getElementById("balanceCard").textContent=euro(list.reduce((s,r)=>s+effectiveContractBalance(r),0));
   const body=document.getElementById("contractsBody");body.innerHTML="";const rowsFragment=document.createDocumentFragment();
-  if(!list.length){body.innerHTML='<tr><td colspan="'+(studies?10:17)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
+  if(!list.length){proColumns();body.innerHTML='<tr><td colspan="'+(studies?10:17)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
   for(const r of list){
     const st=statusFor(r),expiry=effectiveExpiry(r),days=expiry?daysUntil(expiry):"",bal=effectiveContractBalance(r);
     const tr=document.createElement("tr");
@@ -2137,6 +2175,7 @@ function render(){
     rowsFragment.appendChild(tr)
   }
   body.appendChild(rowsFragment);
+  proDecorateRows();proColumns();
 }
 function openParalaves(contractId=""){window.location.href="paralaves.html"+(contractId?`?contractId=${encodeURIComponent(contractId)}`:"")}
 function setExcelFieldsVisible(visible){for(const key of ["excelPathField","excelSheetField"])document.getElementById(key).classList.toggle("hidden",!visible);}
@@ -2476,7 +2515,7 @@ async function importStudyGrouping(input){
 </script>
 <dialog id="budgetDialog" aria-labelledby="budgetTitle">
  <div class="budget-head"><h2 id="budgetTitle">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ</h2><button class="btn-gray" id="budgetClose" type="button" onclick="document.getElementById('budgetDialog').close()">ΚΛΕΙΣΙΜΟ ✕</button></div>
- <div class="budget-tools">
+ <div class="budget-summary"><div class="card"><div class="label">Τελικός προϋπολογισμός</div><div class="value" id="proBudgetTotal">—</div></div><div class="card"><div class="label">Κωδικοί ΑΛΕ</div><div class="value" id="proBudgetCount">—</div></div><div class="card"><div class="label">Αδιάθετη πίστωση</div><div class="value" id="proBudgetFree">—</div></div></div><div class="budget-tools">
   <button class="btn-green owner-only" id="budgetUpload" type="button" onclick="chooseBudgetFile()">ΑΝΕΒΑΣΜΑ ΠΡΟΫΠΟΛΟΓΙΣΜΟΥ (EXCEL)</button>
   <input id="budgetInput" class="hidden" type="file" accept=".xlsx" onchange="uploadBudget(this)">
   <button class="btn-blue" id="budgetRefresh" type="button" onclick="refreshBudget(true)">↻ ΑΝΑΝΕΩΣΗ</button>
@@ -2621,6 +2660,7 @@ function chooseBudgetFile(){
 }
 
 function budgetRender(){
+ proBudgetSummary();
  const q=budgetNorm(budEl('budgetSearch').value);const rows=budgetRows.filter(r=>!q||budgetNorm(r[0]).includes(q)||budgetNorm(r[1]).includes(q));
  const fragment=document.createDocumentFragment();
  for(const r of rows){const tr=document.createElement('tr');r.forEach((v,i)=>{const td=document.createElement('td');td.textContent=i<2?v:v===null?'—':budgetEuro.format(v);if(i>=2)td.className='budget-num';if(i===10&&typeof v==='number'&&v<=0)td.classList.add('budget-low');tr.appendChild(td);});fragment.appendChild(tr);}
@@ -2684,6 +2724,14 @@ budEl('budgetInput').addEventListener('cancel',()=>{budgetPicking=false;budgetSt
 
 setInterval(()=>{if(!document.hidden)refreshBudget(false);},30000);
 
+</script>
+
+<script>
+(()=>{
+ document.addEventListener('click',e=>{for(const d of document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]')){if(!d.contains(e.target)||(e.target.closest('button')&&d.contains(e.target)))d.open=false;}});
+ document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details.pro-menu[open],details.settings-menu[open]')){document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]').forEach(x=>{if(x!==d)x.open=false;});const p=d.querySelector('.pro-items,.settings-items');if(p){p.style.left='';p.style.right='';if(p.getBoundingClientRect().right>innerWidth-8){p.style.left='auto';p.style.right='0';}}}},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]').forEach(d=>d.open=false);});
+})();
 </script>
 </body>
 </html>
