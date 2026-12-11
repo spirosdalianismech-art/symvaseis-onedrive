@@ -679,7 +679,7 @@ body.collaborator #linkContractDialog,body.collaborator [data-link-contract]{dis
 </head>
 <body class="collaborator">
 <header>
-  <h1>ΔΗΜΟΣ ΠΑΤΡΕΩΝ – Μελέτες και Συμβάσεις <small style="font-size:12px;opacity:.8">TURBO • ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ V3</small></h1>
+  <h1>ΔΗΜΟΣ ΠΑΤΡΕΩΝ – Μελέτες και Συμβάσεις <small style="font-size:12px;opacity:.8">TURBO • ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ V4</small></h1>
   <p>Κοινή διαχείριση συμβάσεων και παραλαβών μέσω OneDrive</p>
 </header>
 
@@ -2477,7 +2477,7 @@ async function importStudyGrouping(input){
 <dialog id="budgetDialog" aria-labelledby="budgetTitle">
  <div class="budget-head"><h2 id="budgetTitle">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ</h2><button class="btn-gray" id="budgetClose" type="button" onclick="document.getElementById('budgetDialog').close()">ΚΛΕΙΣΙΜΟ ✕</button></div>
  <div class="budget-tools">
-  <button class="btn-green owner-only" id="budgetUpload" type="button" onclick="document.getElementById('budgetInput').click()">ΑΝΕΒΑΣΜΑ ΠΡΟΫΠΟΛΟΓΙΣΜΟΥ (EXCEL)</button>
+  <button class="btn-green owner-only" id="budgetUpload" type="button" onclick="chooseBudgetFile()">ΑΝΕΒΑΣΜΑ ΠΡΟΫΠΟΛΟΓΙΣΜΟΥ (EXCEL)</button>
   <input id="budgetInput" class="hidden" type="file" accept=".xlsx" onchange="uploadBudget(this)">
   <button class="btn-blue" id="budgetRefresh" type="button" onclick="refreshBudget(true)">↻ ΑΝΑΝΕΩΣΗ</button>
   <input id="budgetSearch" type="search" placeholder="Αναζήτηση ΑΛΕ / τίτλου δαπάνης" aria-label="Αναζήτηση προϋπολογισμού" oninput="budgetRender()">
@@ -2506,7 +2506,7 @@ const BUDGET_COLUMNS=[
  ['ΠΛΗΡΩΘΕΝΤΑ','ΠΛΗΡΩΘΕΝΤΑ'],
  ['ΑΔΙΑΘΕΤΗ ΠΙΣΤΩΣΗ','ΑΔΙΑΘΕΤΗ ΠΙΣΤΩΣΗ','ΑΔΙΑΘΕΤΕΣ ΠΙΣΤΩΣΕΙΣ']
 ];
-let budgetKind=null,budgetRows=[],budgetBusy=false,budgetETag=null;
+let budgetKind=null,budgetRows=[],budgetBusy=false,budgetETag=null,budgetPicking=false,budgetUploadError=false;
 const budEl=id=>document.getElementById(id);
 const budgetNorm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
 const budgetEuro=new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR'});
@@ -2610,7 +2610,16 @@ async function budgetReadBuffer(buffer){
  }
  return budgetParse(book,{utils:{encode_cell,decode_range:r=>{const [a,b]=r.split(':');return {s:coord(a),e:coord(b||a)};}}});
 }
-function budgetStatus(message){budEl('budgetStatus').textContent=message;}
+function budgetStatus(message){const el=budEl('budgetStatus');el.textContent=message;el.style.color=message.startsWith('ΣΦΑΛΜΑ')?'#b91c1c':'#475569';}
+function chooseBudgetFile(){
+ if(!budgetKind||budgetBusy||budgetPicking)return;
+ if(!workspaceAdmin||!workspace()){budgetStatus('ΣΦΑΛΜΑ: Απαιτείται σύνδεση διαχειριστή.');return;}
+ budgetPicking=true;budgetUploadError=false;
+ const input=budEl('budgetInput');input.value='';
+ budgetStatus('Επιλέξτε το αρχείο Excel…');
+ try{input.click();}catch(e){budgetPicking=false;budgetUploadError=true;budgetStatus('ΣΦΑΛΜΑ επιλογής αρχείου: '+e.message);}
+}
+
 function budgetRender(){
  const q=budgetNorm(budEl('budgetSearch').value);const rows=budgetRows.filter(r=>!q||budgetNorm(r[0]).includes(q)||budgetNorm(r[1]).includes(q));
  const fragment=document.createDocumentFragment();
@@ -2621,11 +2630,12 @@ function budgetSetBusy(v){budgetBusy=v;['budgetUpload','budgetRefresh','budgetCl
 async function openBudget(kind){
  if(!Object.hasOwn(BUDGETS,kind)||budgetBusy)return;
  if(!(await getAccount())||!workspace()){alert('Συνδέσου με Microsoft και στον κοινόχρηστο φάκελο SymvaseisApp.');return;}
- budgetKind=kind;budgetETag=null;budgetRows=[];budEl('budgetSearch').value='';budEl('budgetUpdated').textContent='';budEl('budgetTitle').textContent=BUDGETS[kind].title;budgetRender();
+ budgetKind=kind;budgetETag=null;budgetRows=[];budgetPicking=false;budgetUploadError=false;budEl('budgetSearch').value='';budEl('budgetUpdated').textContent='';budEl('budgetTitle').textContent=BUDGETS[kind].title;budgetRender();
  budEl('budgetDialog').showModal();await refreshBudget(true);
 }
 async function refreshBudget(force=false){
- if(!budgetKind||budgetBusy||!budEl('budgetDialog').open)return;
+ if(!budgetKind||budgetBusy||budgetPicking||!budEl('budgetDialog').open||(!force&&budgetUploadError))return;
+ if(force)budgetUploadError=false;
  budgetSetBusy(true);const kind=budgetKind;
  try{
   const url=budgetURL(kind);const meta=await budgetRequest(url);
@@ -2641,14 +2651,17 @@ async function refreshBudget(force=false){
  }catch(e){budgetStatus('ΣΦΑΛΜΑ: '+e.message+(budgetRows.length?' — εμφανίζεται το τελευταίο διαθέσιμο αντίγραφο.':''));}finally{budgetSetBusy(false);}
 }
 async function uploadBudget(input){
- const file=input.files?.[0];input.value='';if(!file||!budgetKind||budgetBusy)return;
- if(!workspaceAdmin||!workspace()){alert('Μόνο ο διαχειριστής μπορεί να ενημερώνει τον προϋπολογισμό.');return;}
- if(!/\.xlsx$/i.test(file.name)||file.size>20*1024*1024){alert('Επιλέξτε αρχείο .xlsx έως 20 MB.');return;}
+ const file=input.files?.[0];input.value='';budgetPicking=false;
+ if(!file){budgetStatus('Δεν επιλέχθηκε αρχείο.');return;}
+ if(!budgetKind||budgetBusy){budgetUploadError=true;budgetStatus('ΣΦΑΛΜΑ: Η προβολή είναι απασχολημένη. Επιλέξτε ξανά το Excel όταν ολοκληρωθεί η φόρτωση.');return;}
+ budgetUploadError=false;
+ if(!workspaceAdmin||!workspace()){budgetUploadError=true;budgetStatus('ΣΦΑΛΜΑ: Μόνο ο διαχειριστής μπορεί να ενημερώνει τον προϋπολογισμό.');return;}
+ if(!/\.xlsx$/i.test(file.name)||file.size>20*1024*1024){budgetUploadError=true;budgetStatus('ΣΦΑΛΜΑ: Επιλέξτε αρχείο .xlsx έως 20 MB.');return;}
  const kind=budgetKind;budgetSetBusy(true);let saved=false,stage='Ανάγνωση Excel';
  try{
-  budgetStatus('Έλεγχος Excel πριν την αντικατάσταση…');const bytes=await file.arrayBuffer();const parsed=await budgetReadBuffer(bytes);
-  stage='Επιβεβαίωση αντικατάστασης';
-  if(!confirm(BUDGETS[kind].title+'\n'+file.name+' — '+parsed.rows.length+' εγγραφές.\n\nΝα αντικατασταθεί ο προηγούμενος προϋπολογισμός αυτής της κατηγορίας;')){budgetStatus('Η αντικατάσταση ακυρώθηκε.');return;}
+  budgetStatus('Επιλέχθηκε: '+file.name+' — ανάγνωση Excel…');const bytes=await file.arrayBuffer();const parsed=await budgetReadBuffer(bytes);
+  stage='Επιβεβαίωση αντικατάστασης';budgetStatus('Αναγνωρίστηκαν '+parsed.rows.length+' εγγραφές. Αναμονή επιβεβαίωσης…');
+  if(!confirm(BUDGETS[kind].title+'\n'+file.name+' — '+parsed.rows.length+' εγγραφές.\n\nΝα αντικατασταθεί ο προηγούμενος προϋπολογισμός αυτής της κατηγορίας;')){budgetUploadError=true;budgetStatus('Η αντικατάσταση ακυρώθηκε.');return;}
   if(!workspaceAdmin||!workspace()||!(await getAccount()))throw Error('Δεν υπάρχει ενεργή σύνδεση διαχειριστή.');
   stage='Έλεγχος πρόσβασης OneDrive';
   const url=budgetURL(kind);const meta=await budgetRequest(url+'?$select=id,eTag');
@@ -2661,12 +2674,14 @@ async function uploadBudget(input){
   const m=await res.json();saved=true;budgetRows=parsed.rows;budgetETag=m.eTag||null;budEl('budgetSearch').value='';budgetRender();
   budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+new Date(m.lastModifiedDateTime||Date.now()).toLocaleString('el-GR')+' | Φύλλο: '+parsed.sheet;
   budgetStatus('Ο νέος προϋπολογισμός αποθηκεύτηκε και αντικατέστησε τον προηγούμενο αυτής της κατηγορίας.');
- }catch(e){const msg='ΣΦΑΛΜΑ ['+stage+']: '+e.message;budgetStatus(msg);alert(msg);}finally{budgetSetBusy(false);}
+ }catch(e){budgetUploadError=true;const msg='ΣΦΑΛΜΑ ['+stage+']: '+e.message;budgetStatus(msg);}finally{budgetSetBusy(false);}
  if(saved)await refreshBudget(false);
 }
 budEl('budgetDialog').addEventListener('cancel',e=>{if(budgetBusy)e.preventDefault();});
-budEl('budgetDialog').addEventListener('close',()=>{budgetKind=null;budgetRows=[];budgetETag=null;budgetRender();});
-window.addEventListener('focus',()=>refreshBudget(false));
+budEl('budgetDialog').addEventListener('close',()=>{if(budEl('budgetDialog').open)return;budgetKind=null;budgetRows=[];budgetETag=null;budgetPicking=false;budgetUploadError=false;budgetRender();});
+budEl('budgetInput').addEventListener('cancel',()=>{budgetPicking=false;budgetStatus('Η επιλογή αρχείου ακυρώθηκε.');});
+// No refresh on window focus: returning from the native file chooser fires focus before change.
+
 setInterval(()=>{if(!document.hidden)refreshBudget(false);},30000);
 
 </script>
