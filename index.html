@@ -1003,7 +1003,11 @@ function updateIndexRoleUI(){
  document.body.classList.toggle('workspace-owner',workspaceAdmin);
  document.body.classList.toggle('collaborator',!canEditIndex());
  const info=document.getElementById('indexRoleInfo');
- if(info)info.textContent=workspaceAdmin?'ΡΟΛΟΣ: ΔΙΑΧΕΙΡΙΣΤΗΣ'+(editorEmail?' | ΥΠΕΥΘΥΝΟΣ: '+editorEmail:' | Δεν έχει οριστεί υπεύθυνος.'):indexEditor?'ΡΟΛΟΣ: ΥΠΕΥΘΥΝΟΣ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ — ΠΑΡΑΛΑΒΕΣ ΜΟΝΟ ΠΡΟΒΟΛΗ':'ΡΟΛΟΣ: ΣΥΝΕΡΓΑΤΗΣ — ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ ΑΡΧΕΙΩΝ';
+ if(info){
+  const studies=document.body.classList.contains('studies-view')&&!document.getElementById('budgetDialog')?.open;
+  const role=workspaceAdmin?'ΡΟΛΟΣ: ΔΙΑΧΕΙΡΙΣΤΗΣ':indexEditor?'ΡΟΛΟΣ: ΥΠΕΥΘΥΝΟΣ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ — ΠΑΡΑΛΑΒΕΣ ΜΟΝΟ ΠΡΟΒΟΛΗ':'ΡΟΛΟΣ: ΣΥΝΕΡΓΑΤΗΣ — ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ ΑΡΧΕΙΩΝ';
+  info.textContent=role+(studies&&editorEmail?' | ΥΠΕΥΘΥΝΟΣ ΜΕΛΕΤΩΝ: '+editorEmail:'');
+ }
 }
 async function readIndexEditor(){
  const r=await graph(editorRoleURL()+':/content');
@@ -1129,7 +1133,7 @@ async function graph(url,opt={}){if(!workspaceAdmin&&!/^(GET|HEAD)$/i.test(opt.m
  const dataURL=GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+DATA_FILE)+':/content';
  if(!indexEditor||String(opt.method).toUpperCase()!=='PUT'||!(url===dataURL||url.startsWith(dataURL+'?')))throw Error("Δεν επιτρέπεται η τροποποίηση αυτού του αρχείου.");
  }url=routeWorkspace(url);const tok=await getToken();opt.headers=opt.headers||{};opt.headers.Authorization="Bearer "+tok;return fetch(url,{cache:"no-store",...opt})}
-async function signIn(){try{const r=await msalInstance.loginPopup(loginRequest);msalInstance.setActiveAccount(r.account);setStatus("Συνδεθήκατε ως "+r.account.username,"ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}catch(e){setStatus("Σφάλμα σύνδεσης:\n"+e.message,"error")}}
+async function signIn(){try{const r=await msalInstance.loginPopup(loginRequest);msalInstance.setActiveAccount(r.account);setStatus("Επιτυχής σύνδεση Microsoft.","ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}catch(e){setStatus("Σφάλμα σύνδεσης:\n"+e.message,"error")}}
 // Διαβάζουμε την πραγματική χωρητικότητα του συνδεδεμένου OneDrive μέσω Microsoft Graph.
 // Τα bytes δεν αποθηκεύονται ούτε δημοσιεύονται στο public-data.json.
 function formatStorageBytes(bytes){
@@ -1959,6 +1963,7 @@ let lastRenderedView='';
 function renderWorkflowChrome(){
   const studies=workflowView==='studies';
   document.body.classList.toggle('studies-view',studies);
+  updateIndexRoleUI();
   document.getElementById('studiesTab').setAttribute('aria-pressed',String(studies));
   document.getElementById('contractsTab').setAttribute('aria-pressed',String(!studies));
   for(const key of ['activeContractsBtn','refreshBalancesBtn','openReceiptsBtn','contractBudgetCardWrap','balanceCardWrap'])document.getElementById(key).classList.toggle('hidden',studies);
@@ -2419,7 +2424,7 @@ window.addEventListener("DOMContentLoaded",async()=>{
   setupCurrencyInput(document.getElementById("fStudyBudget"));
   setupCurrencyInput(document.getElementById("fContractBudget"));
   setupCurrencyInput(document.getElementById("fOptionAmount"));
-  try{const a=await getAccount();if(a){setStatus("Συνδεδεμένος ως "+a.username,"ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}else{populateYears();render()}}catch(e){setStatus(e.message,"error")}
+  try{const a=await getAccount();if(a){setStatus("Επιτυχής σύνδεση Microsoft.","ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}else{populateYears();render()}}catch(e){setStatus(e.message,"error")}
 });
 </script>
 <script>
@@ -2671,7 +2676,7 @@ async function openBudget(kind){
  if(!Object.hasOwn(BUDGETS,kind)||budgetBusy)return;
  if(!(await getAccount())||!workspace()){alert('Συνδέσου με Microsoft και στον κοινόχρηστο φάκελο SymvaseisApp.');return;}
  budgetKind=kind;budgetETag=null;budgetRows=[];budgetPicking=false;budgetUploadError=false;budEl('budgetSearch').value='';budEl('budgetUpdated').textContent='';budEl('budgetTitle').textContent=BUDGETS[kind].title;budgetRender();
- budEl('budgetDialog').showModal();await refreshBudget(true);
+ budEl('budgetDialog').showModal();updateIndexRoleUI();await refreshBudget(true);
 }
 async function refreshBudget(force=false){
  if(!budgetKind||budgetBusy||budgetPicking||!budEl('budgetDialog').open||(!force&&budgetUploadError))return;
@@ -2718,7 +2723,7 @@ async function uploadBudget(input){
  if(saved)await refreshBudget(false);
 }
 budEl('budgetDialog').addEventListener('cancel',e=>{if(budgetBusy)e.preventDefault();});
-budEl('budgetDialog').addEventListener('close',()=>{if(budEl('budgetDialog').open)return;budgetKind=null;budgetRows=[];budgetETag=null;budgetPicking=false;budgetUploadError=false;budgetRender();});
+budEl('budgetDialog').addEventListener('close',()=>{if(budEl('budgetDialog').open)return;budgetKind=null;budgetRows=[];budgetETag=null;budgetPicking=false;budgetUploadError=false;budgetRender();updateIndexRoleUI();});
 budEl('budgetInput').addEventListener('cancel',()=>{budgetPicking=false;budgetStatus('Η επιλογή αρχείου ακυρώθηκε.');});
 // No refresh on window focus: returning from the native file chooser fires focus before change.
 
