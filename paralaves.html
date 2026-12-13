@@ -79,6 +79,9 @@ input[type="text"], textarea, select {
 #dateHistoryTable .date-col:not(.alt) { background: #faf8ff; }
 #dateHistoryTable td.date-col { white-space: nowrap; text-align:right; }
 #dateHistoryTable tfoot td { background: #e9e4fa; font-weight:700; border-top:2px solid #6553a7; }
+#itemsTable tfoot td { background:#e4edf5; color:#23476c; font-weight:700; border-top:2px solid #8faec5; }
+#itemsTable tfoot tr:last-child td { background:#d9e8f4; }
+@media print { #itemsTable tfoot {display:table-row-group} #itemsTable tfoot td {white-space:normal!important;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact} }
 #dateHistoryTable .total-col { background: #e4ecf7; font-weight:700; }
 @media print {
  #dateHistoryTable .date-col.alt { background:#f0f0f0 !important; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
@@ -373,6 +376,7 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
           <th class="num">Συνολική αξία χωρίς ΦΠΑ</th><th class="num">Παραληφθείσα ποσότητα (σύνολο)</th><th class="num">Παραληφθείσα αξία χωρίς ΦΠΑ (σύνολο)</th><th class="num">Υπόλοιπο μονάδων</th><th class="num">Υπόλοιπο αξίας χωρίς ΦΠΑ</th><th class="num">Υπόλοιπο με ΦΠΑ</th>
         </tr></thead>
         <tbody id="itemsBody"></tbody>
+        <tfoot id="itemsTotals"></tfoot>
       </table>
     </div>
   </section>
@@ -899,13 +903,18 @@ function formatDateGR(s){
   return p.length===3 ? p[2]+"/"+p[1]+"/"+p[0] : s;
 }
 
+function renderSummaryReceiptTotals(net,vat){
+ const rate=Number(vat??24),foot=el('itemsTotals');
+ foot.innerHTML=`<tr><td colspan="9">ΓΕΝΙΚΟ ΣΥΝΟΛΟ ΠΑΡΑΛΑΒΩΝ ΧΩΡΙΣ ΦΠΑ</td><td class="num">${euro(net)}</td><td colspan="3"></td></tr>
+ <tr><td colspan="9">ΓΕΝΙΚΟ ΣΥΝΟΛΟ ΠΑΡΑΛΑΒΩΝ ΜΕ ΦΠΑ (${esc(String(rate))}%)</td><td class="num">${euro(net*(1+rate/100))}</td><td colspan="3"></td></tr>`;
+}
 function render(){
  const c=getContract(),l=getLedger(false);
  if(l?.entryMode==="app"||!hasExistingCatalog(l))setExcelAudit("", "");
  el("manualCatalogButton").classList.toggle("hidden",!workspaceAdmin||!c||!l);
  el("resetAllReceiptsButton").classList.toggle("hidden",!workspaceAdmin||!c||!l);
  el("receiptManagementMenu").classList.toggle("hidden",!workspaceAdmin||!c||!l);
- if(!c||!l){contractTitle.textContent="ΔΕΝ ΥΠΑΡΧΟΥΝ ΣΥΜΒΑΣΕΙΣ ΓΙΑ ΤΑ ΕΠΙΛΕΓΜΕΝΑ ΤΜΗΜΑΤΑ";contractMeta.textContent="ΕΠΙΛΕΞΕ ΕΝΑ Ή ΠΕΡΙΣΣΟΤΕΡΑ ΤΜΗΜΑΤΑ Ή ΔΗΜΙΟΥΡΓΗΣΕ ΕΓΓΡΑΦΗ ΣΤΟ ΠΡΟΓΡΑΜΜΑ ΣΥΜΒΑΣΕΩΝ.";itemsBody.innerHTML="";renderGroupBalances(null);renderDateHistoryMatrix();return}
+ if(!c||!l){contractTitle.textContent="ΔΕΝ ΥΠΑΡΧΟΥΝ ΣΥΜΒΑΣΕΙΣ ΓΙΑ ΤΑ ΕΠΙΛΕΓΜΕΝΑ ΤΜΗΜΑΤΑ";contractMeta.textContent="ΕΠΙΛΕΞΕ ΕΝΑ Ή ΠΕΡΙΣΣΟΤΕΡΑ ΤΜΗΜΑΤΑ Ή ΔΗΜΙΟΥΡΓΗΣΕ ΕΓΓΡΑΦΗ ΣΤΟ ΠΡΟΓΡΑΜΜΑ ΣΥΜΒΑΣΕΩΝ.";itemsBody.innerHTML="";el("itemsTotals").innerHTML="";renderGroupBalances(null);renderDateHistoryMatrix();return}
  l.vat=Number(l.vat??c.vat??24);excelPath.value=l.excelPath||c.excelPath||"";excelSheet.value=l.excelSheet||c.excelSheet||"ΣΥΜΒΑΣΗ";
  contractTitle.textContent=toUpperText([c.studyNo,c.title,c.contractGroup,c.contractor].filter(Boolean).join(" — "));
  contractMeta.textContent=toUpperText(`ΤΜΗΜΑ: ${c.department||"—"} | ΑΝΑΔΟΧΟΣ: ${c.contractor||"—"} | ΦΠΑ: ${l.vat}% | EXCEL: ${excelPath.value||"ΔΕΝ ΕΧΕΙ ΔΗΛΩΘΕΙ"}`);
@@ -928,7 +937,7 @@ function render(){
  lineCount.textContent=`${l.items.length} γραμμές`;
  itemsBody.innerHTML="";
  const qtyFmt=v=>Number(v||0).toLocaleString("el-GR",{maximumFractionDigits:3});
- let currentGroup=null;
+ let currentGroup=null, totalReceivedNet=0;
  const grouped=hasGroups(l.items);
  l.items.forEach((it,i)=>{
    const group=itemGroup(it);
@@ -939,6 +948,7 @@ function render(){
    const totalNet=l.entryMode==='app'?Number(it.initialNet||0)+Number(it.optionQty||0)*Number(it.unitPrice||0):Number(it.initialNet||0);
    const receivedQty=x.remainingUnits===null?(l.receipts||[]).filter(r=>r.itemId===it.id&&r.mode==="units").reduce((sum,r)=>sum+Number(r.units||0),0):totalQty-x.remainingUnits;
    const receivedNet=totalNet-x.remainingNet;
+   totalReceivedNet+=receivedNet;
    const tr=document.createElement("tr");
    tr.innerHTML=`
     <td>${i+1}</td><td>${esc(it.description)}</td><td>${esc(it.unit||"")}</td>
@@ -951,6 +961,7 @@ function render(){
     <td class="num">${euro(x.remainingNet*(1+l.vat/100))}</td>`;
    itemsBody.appendChild(tr);
  });
+ renderSummaryReceiptTotals(totalReceivedNet,l.vat);
  renderDateHistoryMatrix();
  renderEntryMode();
  updateReceiptAreas();
@@ -1922,7 +1933,7 @@ function receiptExportRows(l,c){
  }
  // Legacy totals match recompute(): remaining amount is floored at zero.
  const totalRemaining=l.entryMode==='app'?remaining:Math.max(0,remaining);
- const summary=[['Στοιχείο','Τιμή'],['Α/Α μελέτης',c.studyNo||l.studyNo||''],['Τίτλος',c.title||l.title||''],['Ανάδοχος',c.contractor||''],['Ομάδα σύμβασης',c.contractGroup||''],['ΦΠΑ (%)',vat],['Αρχική σύμβαση χωρίς ΦΠΑ',money(baseInitial)],['Σύνολο με προαίρεση χωρίς ΦΠΑ',money(initial)],['Σύνολο παραλαβών χωρίς ΦΠΑ',money(initial-remaining)],['Υπόλοιπο χωρίς ΦΠΑ',money(totalRemaining)],['ΦΠΑ υπολοίπου',money(totalRemaining*vat/100)],['Υπόλοιπο με ΦΠΑ',money(totalRemaining*factor)],['Σημείωση','Κενή ποσότητα = δεν μπορεί να εξαχθεί με βεβαιότητα από χρηματική παραλαβή. Το ιστορικό περιλαμβάνει τις αποθηκευμένες αναλυτικές εγγραφές.']];
+ const summary=[['Στοιχείο','Τιμή'],['Α/Α μελέτης',c.studyNo||l.studyNo||''],['Τίτλος',c.title||l.title||''],['Ανάδοχος',c.contractor||''],['Ομάδα σύμβασης',c.contractGroup||''],['ΦΠΑ (%)',vat],['Αρχική σύμβαση χωρίς ΦΠΑ',money(baseInitial)],['Σύνολο με προαίρεση χωρίς ΦΠΑ',money(initial)],['Σύνολο παραλαβών χωρίς ΦΠΑ',money(initial-remaining)],['Σύνολο παραλαβών με ΦΠΑ',money((initial-remaining)*factor)],['Υπόλοιπο χωρίς ΦΠΑ',money(totalRemaining)],['ΦΠΑ υπολοίπου',money(totalRemaining*vat/100)],['Υπόλοιπο με ΦΠΑ',money(totalRemaining*factor)],['Σημείωση','Κενή ποσότητα = δεν μπορεί να εξαχθεί με βεβαιότητα από χρηματική παραλαβή. Το ιστορικό περιλαμβάνει τις αποθηκευμένες αναλυτικές εγγραφές.']];
  return {rows,history,summary};
 }
 async function exportAppExcel(){
