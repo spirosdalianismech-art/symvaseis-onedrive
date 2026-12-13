@@ -296,7 +296,7 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
   </section>
   <div class="no-print hidden" id="receiptActions" style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px">
     <button class="green" id="toggleEntryButton" type="button" aria-expanded="false" aria-controls="simpleReceiptPanel bulkReceiptPanel" onclick="toggleReceiptEntry()">+ ΑΝΟΙΓΜΑ ΚΑΤΑΧΩΡΙΣΗΣ</button>
-    <details class="pro-menu hidden" id="receiptManagementMenu"><summary>Διαχείριση παραλαβών</summary><div class="pro-items"><div class="pro-menu-label">ΔΙΑΓΡΑΦΕΣ / ΔΙΟΡΘΩΣΕΙΣ</div><button class="red" type="button" onclick="openReceiptManagement('day')">ΔΙΑΓΡΑΦΗ ΗΜΕΡΑΣ / ΠΑΡΑΣΤΑΤΙΚΟΥ</button><button class="red" type="button" onclick="openReceiptManagement('item')">ΔΙΑΓΡΑΦΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ</button><button type="button" onclick="openReceiptManagement('edit')">ΔΙΟΡΘΩΣΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ</button><button id="resetAllReceiptsButton" type="button" class="red no-print hidden" onclick="resetAllContractReceipts()">ΔΙΑΓΡΑΦΗ ΟΛΩΝ ΤΩΝ ΠΑΡΑΛΑΒΩΝ</button></div></details>
+    <details class="pro-menu hidden" id="receiptManagementMenu"><summary>Διαχείριση παραλαβών</summary><div class="pro-items"><div class="pro-menu-label">ΔΙΑΓΡΑΦΕΣ / ΔΙΟΡΘΩΣΕΙΣ</div><button class="red" type="button" onclick="openReceiptManagement('day')">ΔΙΑΓΡΑΦΗ ΗΜΕΡΑΣ / ΠΑΡΑΣΤΑΤΙΚΟΥ</button><button class="red" type="button" onclick="openReceiptManagement('item')">ΔΙΑΓΡΑΦΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ</button><button type="button" onclick="openReceiptManagement('document')">ΔΙΟΡΘΩΣΗ ΣΤΟΙΧΕΙΩΝ ΠΑΡΑΣΤΑΤΙΚΟΥ</button><button type="button" onclick="openReceiptManagement('edit')">ΔΙΟΡΘΩΣΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ</button><button id="resetAllReceiptsButton" type="button" class="red no-print hidden" onclick="resetAllContractReceipts()">ΔΙΑΓΡΑΦΗ ΟΛΩΝ ΤΩΝ ΠΑΡΑΛΑΒΩΝ</button></div></details>
     <details class="pro-menu"><summary>Πίνακες / Ιστορικό</summary><div class="pro-items"><div class="pro-menu-label">ΠΡΟΒΟΛΗ ΚΑΙ ΕΞΑΓΩΓΗ</div><button class="purple" id="toggleReportsButton" type="button" aria-expanded="false" aria-controls="summaryPanel" onclick="toggleReceiptsArea('reports')">▤ ΣΥΓΚΕΝΤΡΩΤΙΚΟΣ ΠΙΝΑΚΑΣ</button><button class="purple" id="toggleHistoryButton" type="button" aria-expanded="false" aria-controls="historyPanel" onclick="toggleReceiptsArea('history')">▤ ΙΣΤΟΡΙΚΟ ΠΑΡΑΛΑΒΩΝ</button><button class="gray" type="button" onclick="exportAppExcel()" id="bulkExportButton">ΛΗΨΗ EXCEL — ΠΑΡΑΛΑΒΕΣ ΚΑΙ ΥΠΟΛΟΙΠΑ</button></div></details>
   </div>
   <section class="panel no-print hidden" id="bulkReceiptPanel">
@@ -335,6 +335,11 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
       <label>ΗΜΕΡΟΜΗΝΙΑ ΠΑΡΑΛΑΒΗΣ<select id="receiptManageDate" onchange="refreshReceiptManagementDocuments()"></select></label>
       <label>ΕΙΔΟΣ / ΑΝΑΓΝΩΡΙΣΤΙΚΟ ΠΑΡΑΣΤΑΤΙΚΟΥ<select id="receiptManageDoc" onchange="refreshReceiptManagementItems()"></select></label>
       <label id="receiptManageItemLabel">ΥΛΙΚΟ / ΕΓΓΡΑΦΗ ΠΑΡΑΛΑΒΗΣ<select id="receiptManageItem" onchange="refreshReceiptManagementPreview()"></select></label>
+      <div id="receiptManageDocumentFields" class="hidden" style="display:grid;gap:12px;padding:12px;border:1px solid #d5e0e9;border-radius:8px">
+        <label>ΝΕΟ ΕΙΔΟΣ ΠΑΡΑΣΤΑΤΙΚΟΥ<select id="receiptManageNewDocType"><option value="">— ΕΠΙΛΟΓΗ —</option><option value="invoice">ΤΙΜΟΛΟΓΙΟ</option><option value="invoice_delivery">ΤΙΜΟΛΟΓΙΟ – ΔΕΛΤΙΟ ΑΠΟΣΤΟΛΗΣ</option><option value="delivery">ΔΕΛΤΙΟ ΑΠΟΣΤΟΛΗΣ</option><option value="service_invoice">ΤΙΜΟΛΟΓΙΟ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ</option></select></label>
+        <label>ΝΕΟ ΑΝΑΓΝΩΡΙΣΤΙΚΟ ΠΑΡΑΣΤΑΤΙΚΟΥ<input id="receiptManageNewDocNote" maxlength="300" placeholder="π.χ. ΤΔΑ 123" autocomplete="off"></label>
+        <p class="muted" style="margin:0">Η αλλαγή αφορά όλα τα υλικά της επιλεγμένης ομάδας παραστατικού. Ποσότητες, αξίες και ημερομηνίες παραμένουν ίδιες.</p>
+      </div>
       <div id="receiptManagePreview" role="status" aria-live="polite" style="white-space:pre-wrap;padding:12px;background:#edf3f8;border-radius:8px"></div>
       <div class="muted" style="font-size:12px">Οι διαγραφές και οι διορθώσεις αφορούν εγγραφές παραλαβής, όχι τον κατάλογο υλικών της σύμβασης. Απαιτείται τελική επιβεβαίωση.</div>
     </div><div class="dialog-actions" style="display:flex;justify-content:flex-end;gap:8px;padding:14px 20px"><button type="button" class="gray" onclick="el('receiptManagementDialog').close()">ΑΚΥΡΩΣΗ</button><button type="button" class="red" id="receiptManageSubmit" onclick="runReceiptManagement()" disabled>ΣΥΝΕΧΕΙΑ</button></div>
@@ -848,11 +853,12 @@ function openReceiptManagement(mode){
  if(!workspaceAdmin||busy)return;
  const l=getLedger(false);if(!l||l.entryMode!=='app'){alert('Ενεργοποίησε πρώτα τις καταχωρίσεις στην εφαρμογή.');return;}
  if(!(l.receipts||[]).length){alert('Δεν υπάρχουν αποθηκευμένες παραλαβές.');return;}
- if(!['day','item','edit'].includes(mode))return;
+ if(!['day','item','edit','document'].includes(mode))return;
  receiptManagementState={mode,cid:currentId,signature:persistentLedgerSignature(l)};
- el('receiptManageTitle').textContent=mode==='day'?'ΔΙΑΓΡΑΦΗ ΗΜΕΡΑΣ / ΠΑΡΑΣΤΑΤΙΚΟΥ':mode==='item'?'ΔΙΑΓΡΑΦΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ':'ΔΙΟΡΘΩΣΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ';
- const btn=el('receiptManageSubmit');btn.className=mode==='edit'?'blue':'red';btn.textContent=mode==='edit'?'ΑΝΟΙΓΜΑ ΔΙΟΡΘΩΣΗΣ':'ΣΥΝΕΧΕΙΑ ΣΤΗ ΔΙΑΓΡΑΦΗ';
- el('receiptManageItemLabel').classList.toggle('hidden',mode==='day');
+ el('receiptManageTitle').textContent=mode==='day'?'ΔΙΑΓΡΑΦΗ ΗΜΕΡΑΣ / ΠΑΡΑΣΤΑΤΙΚΟΥ':mode==='item'?'ΔΙΑΓΡΑΦΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ':mode==='document'?'ΔΙΟΡΘΩΣΗ ΣΤΟΙΧΕΙΩΝ ΠΑΡΑΣΤΑΤΙΚΟΥ':'ΔΙΟΡΘΩΣΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ';
+ const btn=el('receiptManageSubmit');btn.className=mode==='document'?'green':mode==='edit'?'blue':'red';btn.textContent=mode==='document'?'ΑΠΟΘΗΚΕΥΣΗ ΣΤΟΙΧΕΙΩΝ':mode==='edit'?'ΑΝΟΙΓΜΑ ΔΙΟΡΘΩΣΗΣ':'ΣΥΝΕΧΕΙΑ ΣΤΗ ΔΙΑΓΡΑΦΗ';
+ el('receiptManageItemLabel').classList.toggle('hidden',mode==='day'||mode==='document');
+ el('receiptManageDocumentFields').classList.toggle('hidden',mode!=='document');
  const ds=receiptManagementSelect('receiptManageDate','— ΕΠΙΛΕΞΕ ΗΜΕΡΟΜΗΝΙΑ —'),counts=new Map();
  for(const r of l.receipts){const k=receiptManagementDateKey(r);counts.set(k,(counts.get(k)||0)+1);}
  for(const k of [...counts.keys()].sort().reverse()){const d=JSON.parse(k);ds.add(new Option((formatDateGR(d)||'ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ')+' — '+counts.get(k)+' ΕΓΓΡΑΦΕΣ',k));}
@@ -872,16 +878,25 @@ function selectedReceiptManagementRows(){
 }
 function refreshReceiptManagementItems(){
  const sel=receiptManagementSelect('receiptManageItem','— ΕΠΙΛΕΞΕ ΥΛΙΚΟ —'),l=getLedger(false),rs=selectedReceiptManagementRows();
- if(receiptManagementState?.mode!=='day')rs.forEach((r,i)=>{const it=l?.items?.find(x=>x.id===r.itemId);sel.add(new Option((i+1)+'. '+(it?.description||'ΜΗ ΑΝΑΓΝΩΡΙΣΜΕΝΟ ΥΛΙΚΟ')+(itemGroup(it)?' — '+itemGroup(it):'')+' | '+(r.mode==='units'?Number(r.units||0).toLocaleString('el-GR',{maximumFractionDigits:3})+' '+(it?.unit||'')+' | ':'')+euro(r.netValue||0),String(r.id)));});
- sel.disabled=sel.options.length<2;refreshReceiptManagementPreview();
+ if(['item','edit'].includes(receiptManagementState?.mode))rs.forEach((r,i)=>{const it=l?.items?.find(x=>x.id===r.itemId);sel.add(new Option((i+1)+'. '+(it?.description||'ΜΗ ΑΝΑΓΝΩΡΙΣΜΕΝΟ ΥΛΙΚΟ')+(itemGroup(it)?' — '+itemGroup(it):'')+' | '+(r.mode==='units'?Number(r.units||0).toLocaleString('el-GR',{maximumFractionDigits:3})+' '+(it?.unit||'')+' | ':'')+euro(r.netValue||0),String(r.id)));});
+ sel.disabled=sel.options.length<2;
+ if(receiptManagementState?.mode==='document'){
+  const r=rs[0];el('receiptManageNewDocType').value=r&&Object.prototype.hasOwnProperty.call(receiptDocTypes,r.documentType)?r.documentType:'';
+  el('receiptManageNewDocNote').value=r?.note||'';
+ }
+ refreshReceiptManagementPreview();
 }
 function refreshReceiptManagementPreview(){
  const state=receiptManagementState,mode=state?.mode,rs=selectedReceiptManagementRows(),id=el('receiptManageItem').value;
- const chosen=mode==='day'?rs:rs.filter(r=>String(r.id)===id),all=el('receiptManageDoc').value===receiptManagementAll;
+ const chosen=(mode==='day'||mode==='document')?rs:rs.filter(r=>String(r.id)===id),all=el('receiptManageDoc').value===receiptManagementAll;
  let msg=!el('receiptManageDate').value?'Επίλεξε ημερομηνία.':!el('receiptManageDoc').value?'Επίλεξε παραστατικό.':!chosen.length?'Επίλεξε εγγραφή υλικού.':chosen.length+' ΕΓΓΡΑΦΕΣ — '+euro(chosen.reduce((n,r)=>n+Number(r.netValue||0),0))+' ΧΩΡΙΣ ΦΠΑ';
  const ambiguous=mode==='day'&&!all&&chosen.length>0&&chosen.some(r=>!String(r.note||'').trim());
  if(all&&chosen.length)msg+='\nΠΡΟΣΟΧΗ: Θα διαγραφούν όλα τα παραστατικά της επιλεγμένης ημέρας.';
  if(ambiguous)msg+='\nΠΡΟΣΟΧΗ: Δεν υπάρχει αναγνωριστικό. Δεν είναι δυνατό να διαχωριστούν διαφορετικά παραστατικά με ίδια στοιχεία. Χρησιμοποίησε τη διαγραφή ανά υλικό ή επίλεξε ρητά ολόκληρη την ημέρα.';
+ if(mode==='document'&&chosen.length){
+  msg+='\nΘα διορθωθούν τα στοιχεία παραστατικού σε '+chosen.length+' εγγραφές, χωρίς αλλαγή ποσοτήτων ή αξιών.';
+  if(chosen.length>1&&chosen.some(r=>!String(r.note||'').trim()))msg+='\nΠΡΟΣΟΧΗ: Οι εγγραφές χωρίς αναγνωριστικό ενδέχεται να ανήκουν σε διαφορετικά παραστατικά. Αν δεν ανήκουν όλες στο ίδιο, χρησιμοποίησε τη ΔΙΟΡΘΩΣΗ ΥΛΙΚΟΥ ΠΑΡΑΛΑΒΗΣ.';
+ }
  el('receiptManagePreview').textContent=msg;el('receiptManageSubmit').disabled=!receiptManagementAllowed()||!chosen.length||ambiguous;
 }
 function runReceiptManagement(){
@@ -889,12 +904,43 @@ function runReceiptManagement(){
  if(state.signature!==persistentLedgerSignature(l)){alert('Τα στοιχεία άλλαξαν. Άνοιξε ξανά τη διαχείριση.');el('receiptManagementDialog').close();return;}
  const rs=selectedReceiptManagementRows(),d=el('receiptManageDate').value,k=el('receiptManageDoc').value,mode=state.mode;
  if(!rs.length||!d||!k)return;
+ if(mode==='document')return saveReceiptDocumentCorrection(state,rs);
  if(mode==='day'){
   const all=k===receiptManagementAll;if(!all&&rs.some(r=>!String(r.note||'').trim()))return;
   el('receiptManagementDialog').close();return deleteReceiptDay(JSON.parse(d),k,all);
  }
  const r=rs.find(r=>String(r.id)===el('receiptManageItem').value);if(!r)return;
  el('receiptManagementDialog').close();if(mode==='edit')return openReceiptEditor(r.id);if(mode==='item')return deleteStoredReceipt(r.id);
+}
+
+async function saveReceiptDocumentCorrection(state,rows){
+ if(!receiptManagementAllowed()||state?.mode!=='document'||state.cid!==currentId||!rows.length)return;
+ const cid=state.cid,local=getLedger(false),dialog=el('receiptManagementDialog'),btn=el('receiptManageSubmit');
+ const ids=new Set(rows.map(r=>String(r.id)));
+ try{
+  const documentType=receiptDocChoice('receiptManageNewDocType'),note=el('receiptManageNewDocNote').value.trim();
+  if(!note)throw Error('Συμπλήρωσε το αναγνωριστικό παραστατικού.');
+  if(rows.every(r=>String(r.documentType||'')===documentType&&String(r.note||'')===note)){alert('Δεν έχουν γίνει αλλαγές.');return;}
+  const sameTarget=local.receipts.filter(r=>!ids.has(String(r.id))&&String(r.date||'')===String(rows[0].date||'')&&String(r.documentType||'')===documentType&&String(r.note||'')===note);
+  const caution=rows.length>1&&rows.some(r=>!String(r.note||'').trim())?'\nΠΡΟΣΟΧΗ: Οι παλιές εγγραφές χωρίς αναγνωριστικό μπορεί να ανήκουν σε διαφορετικά παραστατικά. Επιβεβαίωσε μόνο αν όλες ανήκουν στο ίδιο.\n':'';
+  const merge=sameTarget.length?'\nΠΡΟΣΟΧΗ: Υπάρχουν ήδη '+sameTarget.length+' εγγραφές με τα νέα στοιχεία την ίδια ημέρα. Θα εμφανίζονται στην ίδια ομάδα παραστατικού.\n':'';
+  if(!confirm('ΔΙΟΡΘΩΣΗ ΣΤΟΙΧΕΙΩΝ ΠΑΡΑΣΤΑΤΙΚΟΥ;\n\nΗμερομηνία: '+(formatDateGR(rows[0].date)||'ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ')+'\nΠαλαιό: '+receiptManagementDocLabel(rows[0])+'\nΝέο: '+receiptDocLabel(documentType)+' — '+note+'\nΕγγραφές: '+rows.length+'\n'+caution+merge+'Οι ποσότητες και οι αξίες δεν θα αλλάξουν.'))return;
+  busy=true;btn.disabled=true;
+  const current=await readJson(PAR_FILE),stored=current?.contracts?.find(x=>x.contractId===cid);
+  if(!stored||stored.entryMode!=='app'||currentId!==cid||persistentLedgerSignature(stored)!==state.signature)throw Error('Το ιστορικό άλλαξε. Ανανέωσε τη σελίδα.');
+  const candidate=JSON.parse(JSON.stringify(stored)),at=new Date().toISOString();
+  if(candidate.receipts.filter(r=>ids.has(String(r.id))).length!==rows.length)throw Error('Οι επιλεγμένες εγγραφές άλλαξαν.');
+  candidate.correctionHistory=Array.isArray(candidate.correctionHistory)?candidate.correctionHistory:[];
+  candidate.receipts=candidate.receipts.map(r=>{
+   if(!ids.has(String(r.id)))return r;
+   const after={...r,documentType,note,editedAt:at};
+   candidate.correctionHistory.push({receiptId:r.id,at,before:JSON.parse(JSON.stringify(r)),after:JSON.parse(JSON.stringify(after))});return after;
+  });
+  await writeJson('paralaves-backup-'+cid+'-'+Date.now()+'.json',stored);
+  await persistAppLedger(candidate,stored);
+  dialog.close();receiptManagementState=null;render();setStatus('Τα στοιχεία του παραστατικού ενημερώθηκαν στο OneDrive. Οι ποσότητες και οι αξίες παρέμειναν ίδιες.','ok');
+ }catch(e){setStatus('ΔΕΝ ΑΠΟΘΗΚΕΥΤΗΚΕ Η ΔΙΟΡΘΩΣΗ: '+e.message,'err');alert(e.message);}
+ finally{busy=false;if(dialog.open)refreshReceiptManagementPreview();}
 }
 
 function formatDateGR(s){
@@ -2291,7 +2337,8 @@ async function saveReceiptCorrection(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!(amount>0))throw Error('Συμπλήρωσε σωστή ημερομηνία και θετική ποσότητα/αξία.');
   const item=l.items.find(it=>it.id===itemId);if(!item)throw Error('Μη έγκυρο είδος.');
   if(mode==='value'&&Math.abs(amount*100-Math.round(amount*100))>1e-6)throw Error('Τα ποσά έχουν έως δύο δεκαδικά.');
-  const net=mode==='units'?cents(amount*item.unitPrice)/100:amount;
+  const sameAmount=itemId===oldReceipt.itemId&&mode===oldReceipt.mode&&amount===Number(mode==='units'?oldReceipt.units:oldReceipt.netValue);
+  const net=sameAmount?Number(oldReceipt.netValue):mode==='units'?cents(amount*item.unitPrice)/100:amount;
   if(!(net>0))throw Error('Μη έγκυρη αξία.');
   const current=await readJson(PAR_FILE),stored=current?.contracts?.find(x=>x.contractId===cid);
   if(!stored||stored.entryMode!=='app'||currentId!==cid||JSON.stringify(stored.receipts)!==JSON.stringify(l.receipts))throw Error('Το ιστορικό άλλαξε. Ανανέωσε τη σελίδα.');
