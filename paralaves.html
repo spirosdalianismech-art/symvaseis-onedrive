@@ -793,7 +793,7 @@ async function selectContract(id){
  if(shouldAutoSync(l))await syncFromExcel(false);else setStatus(l.entryMode==="app"?"Τα στοιχεία φορτώθηκαν από το OneDrive.":"Νέα βάση ειδών: επίλεξε χειροκίνητη καταχώριση ή εισαγωγή Excel.","ok");
 }
 
-function groupedReceiptHistory(items, receipts, head, body, foot){
+function groupedReceiptHistory(items, receipts, head, body, foot, vat=24){
   head.innerHTML='<tr><th>Α/Α</th><th>Περιγραφή είδους</th><th>ΟΜΑΔΑ</th><th>Μ.Μ.</th><th>Τρόπος παραλαβής</th><th class="num">Ποσότητα</th><th>Είδος παραστατικού</th><th>Αναγνωριστικό παραστατικού</th><th class="num">Αξία χωρίς ΦΠΑ</th></tr>';
   body.innerHTML=""; foot.innerHTML="";
   const groups=new Map();
@@ -819,14 +819,15 @@ function groupedReceiptHistory(items, receipts, head, body, foot){
     html+=`<tr class="day-total${alt}"><td colspan="8">ΣΥΝΟΛΟ ΗΜΕΡΑΣ ${esc(fmtDate(d))}</td><td class="num">${euro(daily)}</td></tr>`;
   });
   body.innerHTML=html;
-  foot.innerHTML=`<tr><td colspan="8">ΓΕΝΙΚΟ ΣΥΝΟΛΟ ΠΑΡΑΛΑΒΩΝ ΧΩΡΙΣ ΦΠΑ</td><td class="num">${euro(grand)}</td></tr>`;
+  foot.innerHTML=`<tr><td colspan="8">ΓΕΝΙΚΟ ΣΥΝΟΛΟ ΠΑΡΑΛΑΒΩΝ ΧΩΡΙΣ ΦΠΑ</td><td class="num">${euro(grand)}</td></tr>
+  <tr><td colspan="8">ΓΕΝΙΚΟ ΣΥΝΟΛΟ ΠΑΡΑΛΑΒΩΝ ΜΕ ΦΠΑ (${esc(String(vat))}%)</td><td class="num">${euro(grand*(1+Number(vat)/100))}</td></tr>`;
 }
 function renderDateHistoryMatrix(){
  const l=getLedger(false), table=document.getElementById("dateHistoryTable");
  const head=document.getElementById("dateHistoryHead"),body=document.getElementById("dateHistoryBody");
  let foot=table.querySelector("tfoot");if(!foot){foot=document.createElement("tfoot");table.appendChild(foot);}
  const visible=(l?.receipts||[]).filter(r=>l?.entryMode==="app"||r.source==="excel");
- groupedReceiptHistory(l?.items||[],visible,head,body,foot);
+ groupedReceiptHistory(l?.items||[],visible,head,body,foot,Number(l?.vat??getContract()?.vat??24));
 }
 
 
