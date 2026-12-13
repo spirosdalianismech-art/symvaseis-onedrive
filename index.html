@@ -847,7 +847,7 @@ function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()}
     <input id="recordId" type="hidden">
     <div class="form-grid">
       <label>Έτος<input id="fYear" type="number" value="2026" required></label>
-      <label>Α/Α Μελέτης<input id="fStudyNo" placeholder="π.χ. 03/2026"></label>
+      <label>Α/Α Μελέτης<input id="fStudyNo" placeholder="π.χ. 03 ή 03/2026"></label>
       <label>Τμήμα
         <select id="fDepartment" required>
           <option value="">ΕΠΙΛΟΓΗ ΤΜΗΜΑΤΟΣ</option>
@@ -1877,6 +1877,20 @@ async function scanContractFilePresence(force=false){
  catch(e){if(valid()){contractPresenceChecked=Date.now();contractPresenceStatus('Δεν ολοκληρώθηκε ο έλεγχος αρχείων σύμβασης.',true);console.warn(e);}}
  finally{if(valid()){contractPresenceJob=null;render();}}
 }
+// Format study numbers for display without rewriting the legacy database.
+function formattedStudyNo(value,year){
+ const raw=String(value??'').trim();
+ if(!raw)return '';
+ if(/\/\s*\d{4}$/.test(raw))return raw.replace(/\s*\/\s*(\d{4})$/,'/$1');
+ const y=Number(year);
+ return Number.isInteger(y)&&y>=1900&&y<=2200?raw+'/'+y:raw;
+}
+function studyNumberForYear(value,year){
+ const raw=String(value??'').trim();
+ if(!raw)return '';
+ const base=raw.replace(/\s*\/\s*\d{4}$/,'').trim();
+ return formattedStudyNo(base,year);
+}
 const STUDY_FIELDS=['year','studyNo','department','agency','studyAuthor','responsibleDirectorate','execution','title','studyBudget'];
 const STUDY_INPUTS=['fYear','fStudyNo','fDepartment','fAgency','fStudyAuthor','fResponsibleDirectorate','fExecution','fTitle','fStudyBudget'];
 function studyRoot(r){return records.find(x=>x.id===(r.parentStudyId||r.id))||r;}
@@ -1990,7 +2004,7 @@ function searchNames(r){
 }
 function searchTermsMatch(value,q){const k=searchKey(value);return q.split(/\s+/).every(term=>k.includes(term));}
 function searchAllFields(r,q){
-  return searchTermsMatch([JSON.stringify(r),workflowView==='studies'?JSON.stringify(studyContracts(r)):"",(workflowView==='studies'?studyContracts(r).length:hasRegisteredContract(r))?"ΕΧΕΙ ΣΥΜΒΑΣΗ":"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",statusFor(r).text,formatDateGR(r.expiry),formatDateGR(r.extensionExpiry),formatDateGR(effectiveExpiry(r)),euro(r.studyBudget),euro(r.contractBudget),euro(optionAmount(r)),euro(effectiveContractBalance(r)),daysUntil(effectiveExpiry(r)),...searchNames(r)].join(' '),q);
+  return searchTermsMatch([JSON.stringify(r),formattedStudyNo(r.studyNo,r.year),workflowView==='studies'?JSON.stringify(studyContracts(r)):"",(workflowView==='studies'?studyContracts(r).length:hasRegisteredContract(r))?"ΕΧΕΙ ΣΥΜΒΑΣΗ":"ΧΩΡΙΣ ΣΥΜΒΑΣΗ",statusFor(r).text,formatDateGR(r.expiry),formatDateGR(r.extensionExpiry),formatDateGR(effectiveExpiry(r)),euro(r.studyBudget),euro(r.contractBudget),euro(optionAmount(r)),euro(effectiveContractBalance(r)),daysUntil(effectiveExpiry(r)),...searchNames(r)].join(' '),q);
 }
 function showSearchScanStatus(q=searchQuery()){
   const msg=document.getElementById('searchFilesStatus'),btn=document.getElementById('searchFilesRefresh');
@@ -2150,7 +2164,7 @@ function render(){
         <button class="contract-docs-launch" data-study-docs>📁 ΑΡΧΕΙΑ</button>
         ${count?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΕΙΣ ('+count+')</button><button class="btn-green study-promote" data-add-contract>+ ΣΥΜΒΑΣΗ / ΟΜΑΔΑ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
       </div></td>
-      <td>${esc(toUpperText(r.studyNo||""))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
+      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
       <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td>${esc(toUpperText(r.responsibleDirectorate||""))}</td><td><span class="badge ${count?'active':'no-contract'}">${count?'ΣΥΜΒΑΣΕΙΣ: '+count:'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
       const edit=tr.querySelector('[data-edit-study]');edit.hidden=!canEditIndex();edit.addEventListener('click',()=>editRecord(r.id,'study'));
       tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
@@ -2214,7 +2228,7 @@ function openNewRecord(){
  currentEditingId=null;field('recordForm').reset();setExecutionSelection();
  const mode=workflowView==='studies'?'study':'contract';configureRecordForm(mode,false);
  field('dialogTitle').textContent=mode==='study'?'Νέα μελέτη':'Νέα σύμβαση';
- field('fYear').value=field('yearFilter').value||new Date().getFullYear();field('fVat').value='24';field('fDepartment').value='';field('fExcelSheet').value='ΣΥΜΒΑΣΗ';
+ field('fYear').value=mode==='study'?new Date().getFullYear():(field('yearFilter').value||new Date().getFullYear());field('fVat').value='24';field('fDepartment').value='';field('fExcelSheet').value='ΣΥΜΒΑΣΗ';
  field('deleteBtn').classList.add('hidden');field('recordDialog').showModal();
 }
 function editRecord(x,mode='contract'){
@@ -2224,7 +2238,7 @@ function editRecord(x,mode='contract'){
  if(mode==='contract'&&!hasRegisteredContract(r))mode='promote';
  currentEditingId=x;field('recordForm').reset();configureRecordForm(mode,true);
  field('dialogTitle').textContent=mode==='additional'?'Νέα σύμβαση / ομάδα της ίδιας μελέτης':mode==='study'?'Επεξεργασία μελέτης':mode==='promote'?'Καταχώριση σύμβασης από μελέτη':'Επεξεργασία σύμβασης';
- const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:r.studyNo||'',fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractGroup:r.contractGroup||'',fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
+ const vals={fYear:r.year||new Date().getFullYear(),fStudyNo:mode==='study'?formattedStudyNo(r.studyNo,r.year):(r.studyNo||''),fDepartment:r.department||'',fAgency:r.agency||'',fStudyAuthor:r.studyAuthor||'',fResponsibleDirectorate:r.responsibleDirectorate||'',fExecution:r.execution||'',fTitle:r.title||'',fStudyBudget:euro(r.studyBudget||0),fContractGroup:r.contractGroup||'',fContractor:r.contractor||'',fContractBudget:r.contractBudget?euro(r.contractBudget):'',fOptionAmount:euro(r.optionAmount||0),fExpiry:r.expiry||'',fExtensionExpiry:r.extensionExpiry||'',fVat:r.vat??24,fExcelPath:r.excelPath||'',fExcelSheet:r.excelSheet||'ΣΥΜΒΑΣΗ'};
  Object.entries(vals).forEach(([k,v])=>{if(k==='fExecution')setExecutionSelection(v);else field(k).value=v;});
  if(mode==='additional'){
    for(const k of ['fContractGroup','fContractor','fContractBudget','fOptionAmount','fExpiry','fExtensionExpiry','fExcelPath'])field(k).value='';
@@ -2238,6 +2252,18 @@ function editRecord(x,mode='contract'){
 function registerContractFromStudy(x){editRecord(x,'promote');}
 function closeDialog(){if(!recordFormBusy)field('recordDialog').close();}
 field('recordDialog').addEventListener('cancel',e=>{if(recordFormBusy)e.preventDefault();});
+function formatStudyNumberInput(){
+ if(recordFormMode!=='study'||field('fStudyNo').disabled)return;
+ const year=Number(field('fYear').value);
+ if(!Number.isInteger(year)||year<1900||year>2200)return;
+ const input=field('fStudyNo'),raw=input.value.trim();
+ if(!raw)return;
+ const old=records.find(r=>r.id===currentEditingId);
+ if(old&&Number(old.year)===year&&raw===formattedStudyNo(old.studyNo,old.year))return;
+ input.value=studyNumberForYear(raw,year);
+}
+field('fStudyNo').addEventListener('blur',formatStudyNumberInput);
+field('fYear').addEventListener('change',formatStudyNumberInput);
 field('linkContractForm').addEventListener('submit',submitExistingContractLink);
 field('linkContractDialog').addEventListener('cancel',e=>{if(linkBusy)e.preventDefault();});
 field('recordForm').addEventListener('submit',async e=>{
@@ -2256,6 +2282,9 @@ field('recordForm').addEventListener('submit',async e=>{
    Object.assign(r,{year:Number(field('fYear').value),studyNo:text('fStudyNo'),department:text('fDepartment'),agency:text('fAgency'),studyAuthor:text('fStudyAuthor'),responsibleDirectorate:text('fResponsibleDirectorate'),execution:text('fExecution'),title:text('fTitle'),studyBudget:parseEuroInput(field('fStudyBudget').value)});
    if(!r.title||!r.department||!Number.isInteger(r.year)||r.year<1900||r.year>2200||r.studyBudget<0)throw Error('Έλεγξε τον τίτλο, το τμήμα, το έτος και τον προϋπολογισμό μελέτης.');
    if(mode==='study'){
+     // Preserve the exact old key if the user did not change the study number or year.
+     if(old&&Number(old.year)===r.year&&r.studyNo===toUpperText(formattedStudyNo(old.studyNo,old.year)))r.studyNo=old.studyNo??'';
+     else r.studyNo=studyNumberForYear(r.studyNo,r.year);
      if(!old)Object.assign(r,{contractor:'',contractBudget:0,optionAmount:0,expiry:'',extensionExpiry:'',vat:24,excelPath:'',excelSheet:'ΣΥΜΒΑΣΗ'});
    }else{
      r.contractGroup=text('fContractGroup');
