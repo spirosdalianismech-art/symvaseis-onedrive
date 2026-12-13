@@ -160,7 +160,69 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
 }
 @media print{.pro-menu,.pro-navrow,.pro-filterrow,.pro-pagehead,.pro-panelhead,.pro-rowtrigger{display:none!important}}
 @media screen{.toolbar #contractSelect{min-width:240px;max-width:100%;flex:1}.contract-head h2{font-size:20px;color:var(--navy);letter-spacing:-.3px}.contract-head{padding:19px}#receiptActions{padding:11px;background:white;border:1px solid var(--line);border-radius:11px}#receiptActions .pro-items{z-index:90}#dateHistoryTable .day-heading td{background:#e4edf5;color:#23476c;border-top-color:#8faec5}#dateHistoryTable .day-heading.alt td{background:#eaf1f7}#dateHistoryTable .day-total td{background:#edf3f8;color:#28465e;border-bottom-color:#b9ccdb}#dateHistoryTable .day-total.alt td{background:#edf3f8}#itemsTable tbody tr:nth-child(even)>td,#dateHistoryTable tr.day-entry:nth-of-type(even)>td{background:#f3f7fb}#editReceiptDialog>div:first-child,#pickerDialog>div:first-child{background:var(--navy)!important}#bulkTopBar{border-color:#d6e2eb!important;top:0!important}#bulkReceiptPanel{scroll-margin-top:155px}#manualDialog{padding:22px!important}.readonly-note{border-radius:9px}.pro-navrow .pro-link[aria-current]{background:#e8f1f8;color:#175b85;border-color:#d0e0ec}.toolbar .pro-items button[style*="display:none"]{display:none!important}}
-</style><style>body.collaborator #receiptManagementMenu{display:none!important} #receiptManagementDialog label{display:grid;gap:6px;font-weight:650} #receiptManagementDialog select{width:100%;min-width:0} #receiptManagementDialog::backdrop{background:#102b4678} @media print{#receiptManagementDialog{display:none!important}}</style></head>
+</style><style>body.collaborator #receiptManagementMenu{display:none!important} #receiptManagementDialog label{display:grid;gap:6px;font-weight:650} #receiptManagementDialog select{width:100%;min-width:0} #receiptManagementDialog::backdrop{background:#102b4678} @media print{#receiptManagementDialog{display:none!important}}</style>
+<style id="fit-receipt-tables">
+/* Fit the receipt grids to desktop viewport; preserve complete cell content. */
+@media screen {
+ .container{padding-left:clamp(8px,1vw,18px);padding-right:clamp(8px,1vw,18px)}
+ .panel,.table-wrap{min-width:0;max-width:100%}
+ .table-wrap table{width:100%!important;min-width:0!important;table-layout:fixed!important}
+ .table-wrap table th,.table-wrap table td{
+   min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;
+   word-break:normal;overflow:visible;text-overflow:clip;vertical-align:middle;
+   padding:7px 5px!important;line-height:1.35;height:auto;max-height:none;
+ }
+ .table-wrap table th{font-size:clamp(10px,.8vw,12px)}
+ .table-wrap table td{font-size:clamp(11px,.85vw,13px)}
+ #itemsTable thead th:nth-child(2),#dateHistoryTable thead th:nth-child(2),#bulkReceiptTable thead th:nth-child(2){text-align:left}
+ #itemsTable td:nth-child(2),#dateHistoryTable tr.day-entry td:nth-child(2),#bulkReceiptTable tr[data-item-id] td:nth-child(2){width:auto!important;text-align:left;white-space:pre-wrap!important;overflow-wrap:anywhere}
+ .table-wrap table input,.table-wrap table select{width:100%!important;min-width:0!important;max-width:100%;padding:7px 4px;font-size:inherit}
+ #manualDialog table th:last-child{width:5%}
+ #manualDialog table td:last-child button{max-width:100%;padding:6px}
+ #summaryPanel .panel-title,#historyPanel .panel-title{flex-wrap:wrap;gap:6px}
+ #itemsTable thead th:nth-child(1){width:3%!important}
+ #itemsTable thead th:nth-child(2){width:25%!important}
+ #itemsTable thead th:nth-child(3){width:4%!important}
+ #itemsTable thead th:nth-child(4){width:6%!important}
+ #itemsTable thead th:nth-child(5){width:6%!important}
+ #itemsTable thead th:nth-child(6){width:6%!important}
+ #itemsTable thead th:nth-child(7){width:7%!important}
+ #itemsTable thead th:nth-child(8){width:8%!important}
+ #itemsTable thead th:nth-child(9){width:7%!important}
+ #itemsTable thead th:nth-child(10){width:8%!important}
+ #itemsTable thead th:nth-child(11){width:6%!important}
+ #itemsTable thead th:nth-child(12){width:7%!important}
+ #itemsTable thead th:nth-child(13){width:7%!important}
+ #dateHistoryTable thead th:nth-child(1){width:4%!important}
+ #dateHistoryTable thead th:nth-child(2){width:33%!important}
+ #dateHistoryTable thead th:nth-child(3){width:10%!important}
+ #dateHistoryTable thead th:nth-child(4){width:5%!important}
+ #dateHistoryTable thead th:nth-child(5){width:10%!important}
+ #dateHistoryTable thead th:nth-child(6){width:7%!important}
+ #dateHistoryTable thead th:nth-child(7){width:12%!important}
+ #dateHistoryTable thead th:nth-child(8){width:10%!important}
+ #dateHistoryTable thead th:nth-child(9){width:9%!important}
+ #bulkReceiptTable thead th:nth-child(1){width:3%!important}
+ #bulkReceiptTable thead th:nth-child(2){width:28%!important}
+ #bulkReceiptTable thead th:nth-child(3){width:5%!important}
+ #bulkReceiptTable thead th:nth-child(4){width:8%!important}
+ #bulkReceiptTable thead th:nth-child(5){width:7%!important}
+ #bulkReceiptTable thead th:nth-child(6){width:9%!important}
+ #bulkReceiptTable thead th:nth-child(7){width:7%!important}
+ #bulkReceiptTable thead th:nth-child(8){width:11%!important}
+ #bulkReceiptTable thead th:nth-child(9){width:11%!important}
+ #bulkReceiptTable thead th:nth-child(10){width:11%!important}
+
+ /* On narrow phones/tablets, local scrolling is preferable to unreadable columns. */
+ @media(max-width:800px){
+  #itemsTable{min-width:780px!important}
+  #bulkReceiptTable{min-width:680px!important}
+  #dateHistoryTable{min-width:650px!important}
+  #manualDialog table{min-width:700px!important}
+ }
+}
+</style>
+</head>
 <body class="initial-loading collaborator">
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
 <script>window.addEventListener('error',function(e){if(e.target===window && document.body.classList.contains('initial-loading')){document.body.classList.remove('initial-loading');} });</script>
