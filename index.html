@@ -3027,7 +3027,7 @@ window.addEventListener('DOMContentLoaded',()=>{setTimeout(proAutoBackup,12000);
   // Widths in CSS pixels. Every column stays visible unless the user hides it.
   const preferred=[64,105,110,110,400,120,112,175,105,112,100,112,94,60,130,110,145];
   const minimum=  [48, 72, 55, 55,110, 63, 76, 80, 52, 76, 70, 76, 76, 44, 75, 58, 65];
-  const shrinkOrder=[4,7,16,15,3,2,8,5,14,1,13,0,6,9,10,11,12];
+  const shrinkOrder=[4,5,7,16,15,3,2,8,14,1,13,0,6,9,10,11,12];
   function start(){
     const table=document.getElementById('contractsTable');if(!table)return;
     const wrap=table.parentElement, canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
