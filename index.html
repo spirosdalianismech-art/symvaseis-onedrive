@@ -945,6 +945,11 @@ html.pro-dark #cc-panel a{color:#a5d5ff!important}
   <div class="dialog-actions"><button type="button" class="btn-gray" onclick="closeLinkContract()">ΑΚΥΡΩΣΗ</button><button type="submit" class="btn-green">ΣΥΝΔΕΣΗ</button></div>
  </form>
 </dialog>
+<dialog id="contractCardDialog" aria-labelledby="contractCardHeading">
+ <div class="dialog-head"><h2 id="contractCardHeading">Καρτέλα σύμβασης</h2><button type="button" class="btn-gray" aria-label="Κλείσιμο καρτέλας" onclick="document.getElementById('contractCardDialog').close()">✕</button></div>
+ <div class="ccard-body" id="contractCardBody"></div>
+ <div class="ccard-actions"><button class="btn-blue" type="button" onclick="document.getElementById('contractCardDialog').close()">ΚΛΕΙΣΙΜΟ</button></div>
+</dialog>
 <dialog id="recordDialog">
 <form id="recordForm">
   <div class="dialog-head"><h2 id="dialogTitle">Νέα εγγραφή</h2><button type="button" class="btn-gray" onclick="closeDialog()">✕</button></div>
@@ -2342,6 +2347,7 @@ function render(){
     }
     tr.innerHTML=`
       <td><div class="actions">
+        <button class="btn-gray" type="button" data-contract-card>ΚΑΡΤΕΛΑ</button>
         <button class="btn-blue" onclick="editRecord('${r.id}')">✎</button>
         ${hasAmount?`<button class="btn-purple" onclick="openParalaves('${r.id}')">ΠΑΡΑΛΑΒΕΣ</button>`:`<button class="btn-gray" disabled title="Συμπλήρωσε πρώτα το ποσό σύμβασης">ΠΑΡΑΛΑΒΕΣ</button>`}
         <button class="contract-docs-launch" onclick="openContractDocuments('${r.id}')">📁 ΑΡΧΕΙΑ</button>
@@ -2356,6 +2362,7 @@ function render(){
        <td>${esc(toUpperText(r.studyAuthor||""))}</td>
        <td>${esc(toUpperText(r.responsibleDirectorate||""))}</td>`;
     tr.querySelector('[data-add-contract]')?.addEventListener('click',()=>openAdditionalContract(r.id));
+    tr.querySelector('[data-contract-card]').addEventListener('click',()=>openContractCard(r.id));
     tr.querySelector('[data-parent-docs]')?.addEventListener('click',()=>{openContractDocuments(r.parentStudyId);document.getElementById('docsCategory').value='study';});
     tr.querySelector('[data-link-contract]')?.addEventListener('click',()=>openLinkContract(r.id));
     rowsFragment.appendChild(tr)
@@ -2363,6 +2370,42 @@ function render(){
   body.appendChild(rowsFragment);
   proDecorateRows();proColumns();
 }
+function openContractCard(contractId){
+  const r=records.find(item=>item.id===contractId);if(!r||!hasRegisteredContract(r))return;
+  const dialog=document.getElementById('contractCardDialog'), host=document.getElementById('contractCardBody');
+  host.replaceChildren();
+  const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
+  const val=v=>v===null||v===undefined||String(v).trim()===''?'—':String(v);
+  const amount=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'—':euro(v);
+  const date=v=>v?formatDateGR(v):'—';
+  const st=statusFor(r), expiry=effectiveExpiry(r), days=expiry?daysUntil(expiry):null;
+  const hero=node('div','ccard-hero'), meta=node('div','ccard-meta');
+  meta.append(node('span','ccard-kicker','ΣΤΟΙΧΕΙΑ ΣΥΜΒΑΣΗΣ  •  ΜΟΝΟ ΠΡΟΒΟΛΗ'),node('span','badge '+st.cls,st.text));
+  hero.append(meta,node('h3','ccard-title',val(r.title)));host.append(hero);
+  function section(title,entries){
+    const group=node('section','ccard-section'), grid=node('dl','ccard-grid');
+    group.append(node('h3','',title),grid);
+    for(const [label,value,extra] of entries){const item=node('div','ccard-field'+(extra?' '+extra:''));item.append(node('dt','',label),node('dd','',val(value)));grid.append(item);}
+    host.append(group);
+  }
+  section('Ταυτότητα και στοιχεία ανάθεσης',[
+    ['Αριθμός μελέτης',formattedStudyNo(r.studyNo,r.year)],['Αριθμός σύμβασης',formattedContractNo(r)],
+    ['Έτος μελέτης',r.year],['Έτος σύμβασης',contractYearOf(r)],
+    ['Τμήμα',r.department],['Φορέας',r.agency],['Τρόπος ανάθεσης',r.execution],['Ομάδα σύμβασης',r.contractGroup],
+    ['Ανάδοχος / Εταιρεία',r.contractor],['Συντάξας μελέτης',r.studyAuthor],['Αρμόδια Διεύθυνση',r.responsibleDirectorate]
+  ]);
+  section('Οικονομικά στοιχεία',[
+    ['Προϋπολογισμός μελέτης',amount(r.studyBudget),'ccard-money'],['Προϋπολογισμός σύμβασης',amount(r.contractBudget),'ccard-money'],
+    ['Ενεργοποιημένη προαίρεση (με ΦΠΑ)',amount(optionAmount(r)),'ccard-money'],['Υπόλοιπο σύμβασης (με ΦΠΑ)',Number(r.contractBudget||0)>0?amount(effectiveContractBalance(r)):'—','ccard-money ccard-balance'],
+    ['ΦΠΑ σύμβασης',r.vat==null||r.vat===''?'—':String(r.vat)+' %']
+  ]);
+  section('Προθεσμίες και κατάσταση',[
+    ['Αρχική ημερομηνία λήξης',date(r.expiry)],['Λήξη με παράταση',date(r.extensionExpiry)],
+    ['Ισχύουσα ημερομηνία λήξης',date(expiry)],['Ημέρες έως τη λήξη',days===null||!Number.isFinite(days)?'—':days<0?Math.abs(days)+' ημέρες μετά τη λήξη':String(days)],['Κατάσταση',st.text]
+  ]);
+  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+}
+
 function openParalaves(contractId=""){window.location.href="paralaves.html"+(contractId?`?contractId=${encodeURIComponent(contractId)}`:"")}
 function setExcelFieldsVisible(visible){for(const key of ["excelPathField","excelSheetField"])document.getElementById(key).classList.toggle("hidden",!visible);}
 function field(k){return document.getElementById(k);}
@@ -3079,5 +3122,34 @@ window.addEventListener('DOMContentLoaded',()=>{setTimeout(proAutoBackup,12000);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
 </script>
+<style id="contract-card-style">
+#contractCardDialog{width:min(920px,94vw);max-width:94vw;max-height:92vh;padding:0;box-sizing:border-box;overflow:auto;background:#fff;color:#17283f}
+#contractCardDialog .dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px}
+#contractCardDialog .ccard-body{padding:22px;display:grid;gap:20px}
+#contractCardDialog .ccard-hero{background:#edf5fb;border:1px solid #d5e4ef;border-radius:12px;padding:18px 20px;display:grid;gap:8px}
+#contractCardDialog .ccard-meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#contractCardDialog .ccard-title{font-size:clamp(18px,2.1vw,24px);font-weight:750;line-height:1.45;overflow-wrap:anywhere;margin:0;color:#163b59}
+#contractCardDialog .ccard-section{min-width:0}
+#contractCardDialog .ccard-section h3{margin:0 0 10px;font-size:16px;font-weight:750;color:#175b85}
+#contractCardDialog .ccard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+#contractCardDialog .ccard-field{background:#f7fafc;border:1px solid #dce5ed;border-radius:9px;padding:12px 15px;min-width:0}
+#contractCardDialog .ccard-field dt,#contractCardDialog .ccard-kicker{font-size:13px;font-weight:650;color:#526b80;line-height:1.4;margin:0}
+#contractCardDialog .ccard-field dd{margin:5px 0 0;font-size:17px;font-weight:650;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;color:#17283f}
+#contractCardDialog .ccard-field.ccard-money dd{font-size:20px;font-variant-numeric:tabular-nums}
+#contractCardDialog .ccard-field.ccard-balance{background:#e8f5ef;border-color:#badccb}
+#contractCardDialog .ccard-field.ccard-balance dd{color:#176c65}
+#contractCardDialog .ccard-actions{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:9px;padding:13px 22px;background:#f8fafc;border-top:1px solid #dce5ed;z-index:2}
+html.pro-dark #contractCardDialog{background:#172536!important;color:#e0e8f4!important}
+html.pro-dark #contractCardDialog .ccard-hero{background:#20374c!important;border-color:#485c72!important}
+html.pro-dark #contractCardDialog .ccard-title{color:#eaf4ff!important}
+html.pro-dark #contractCardDialog .ccard-kicker,html.pro-dark #contractCardDialog .ccard-field dt{color:#bed0e2!important}
+html.pro-dark #contractCardDialog .ccard-section h3{color:#a5d5ff!important}
+html.pro-dark #contractCardDialog .ccard-field{background:#24364a!important;border-color:#485c72!important}
+html.pro-dark #contractCardDialog .ccard-field dd{color:#f1f5f9!important}
+html.pro-dark #contractCardDialog .ccard-field.ccard-balance{background:#173e36!important;border-color:#397467!important}
+html.pro-dark #contractCardDialog .ccard-field.ccard-balance dd{color:#a7f3d0!important}
+html.pro-dark #contractCardDialog .ccard-actions{background:#203248!important;border-color:#485c72!important}
+@media(max-width:600px){#contractCardDialog .ccard-grid{grid-template-columns:1fr}#contractCardDialog .ccard-body{padding:14px;gap:16px}#contractCardDialog .ccard-hero{padding:14px}#contractCardDialog .ccard-field{padding:10px 12px}}
+</style>
 </body>
 </html>
