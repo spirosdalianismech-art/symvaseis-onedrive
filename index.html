@@ -1240,12 +1240,31 @@ function setupCurrencyInput(el){
 function id(){return Date.now().toString()+"-"+Math.random().toString(36).slice(2,9)}
 function encPath(p){return p.split("/").filter(Boolean).map(encodeURIComponent).join("/")}
 function esc(v){const d=document.createElement("div");d.textContent=v??"";return d.innerHTML}
-function daysUntil(s){if(!s)return null;const a=new Date();a.setHours(0,0,0,0);const b=new Date(s+"T00:00:00");return Math.ceil((b-a)/86400000)}
+function daysUntil(s){if(!s)return null;const a=new Date();a.setHours(0,0,0,0);const iso=dateISO(s);if(!iso)return null;const b=new Date(iso+"T00:00:00");return Math.ceil((b-a)/86400000)}
 function effectiveExpiry(r){return r.extensionExpiry||r.expiry||""}
+// Greek calendar display; storage and comparisons keep ISO dates.
+function dateISO(value){
+  const s=String(value??'').trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),y,mo,d;
+  if(m){[,y,mo,d]=m;}else{m=s.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);if(!m)return '';[,d,mo,y]=m;}
+  const n=Number(y),mm=Number(mo),dd=Number(d);
+  if(n<1||mm<1||mm>12||dd<1)return '';
+  const leap=n%4===0&&(n%100!==0||n%400===0);
+  if(dd>[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][mm-1])return '';
+  return y+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+}
 function formatDateGR(value){
-  const s=String(value||"").trim();
-  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+  const s=String(value??'').trim(),iso=dateISO(s);
+  return iso?iso.split('-').reverse().join('/'):s;
+}
+function formatDateTimeGR(value){
+  if(value===null||value===undefined||value==='')return '';
+  const iso=typeof value==='string'?dateISO(value):'';
+  if(iso)return formatDateGR(iso);
+  const d=value instanceof Date?value:new Date(value);
+  if(!Number.isFinite(d.getTime()))return String(value);
+  const p=n=>String(n).padStart(2,'0');
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+String(d.getFullYear()).padStart(4,'0')+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
 }
 function statusFor(r){
   const hasContract=Number(r.contractBudget||0)>0;
@@ -3017,7 +3036,7 @@ async function refreshBudget(force=false){
   const download=m['@microsoft.graph.downloadUrl'];
   const res=download&&/^https:\/\//i.test(download)?await fetch(download,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}):await budgetRequest(url+':/content');if(!res.ok)throw await budgetGraphError(res,'Λήψη Excel');
   const parsed=await budgetReadBuffer(await res.arrayBuffer());budgetRows=parsed.rows;budgetETag=m.eTag||null;budgetRender();
-  budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+(m.lastModifiedDateTime?new Date(m.lastModifiedDateTime).toLocaleString('el-GR'):'—')+' | Φύλλο: '+parsed.sheet;
+  budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+(m.lastModifiedDateTime?formatDateTimeGR(m.lastModifiedDateTime):'—')+' | Φύλλο: '+parsed.sheet;
   budgetStatus('Προβολή τρέχοντος προϋπολογισμού.');
  }catch(e){budgetStatus('ΣΦΑΛΜΑ: '+e.message+(budgetRows.length?' — εμφανίζεται το τελευταίο διαθέσιμο αντίγραφο.':''));}finally{budgetSetBusy(false);}
 }
@@ -3043,7 +3062,7 @@ async function uploadBudget(input){
   stage='Αποθήκευση OneDrive';budgetStatus('Αποθήκευση στο OneDrive…');
   const res=await budgetRequest(target,{method:'PUT',headers,body:file});if(!res.ok)throw await budgetGraphError(res,'Αποθήκευση Excel');
   const m=await res.json();saved=true;budgetRows=parsed.rows;budgetETag=m.eTag||null;budEl('budgetSearch').value='';budgetRender();
-  budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+new Date(m.lastModifiedDateTime||Date.now()).toLocaleString('el-GR')+' | Φύλλο: '+parsed.sheet;
+  budEl('budgetUpdated').textContent='Τελευταία ενημέρωση: '+formatDateTimeGR(m.lastModifiedDateTime||Date.now())+' | Φύλλο: '+parsed.sheet;
   budgetStatus('Ο νέος προϋπολογισμός αποθηκεύτηκε και αντικατέστησε τον προηγούμενο αυτής της κατηγορίας.');
  }catch(e){budgetUploadError=true;const msg='ΣΦΑΛΜΑ ['+stage+']: '+e.message;budgetStatus(msg);}finally{budgetSetBusy(false);}
  if(saved)await refreshBudget(false);
@@ -3107,7 +3126,7 @@ function proIndexEvents(before,after){const a=new Map(before.map(r=>[r.id,r])),b
 // Document events are separate from the JSON transaction, in the already shared document area.
 let proDocLogQueue=Promise.resolve();
 function proLogDocument(action,record,name){const w=JSON.stringify(workspace()),a=msalInstance.getActiveAccount()?.homeAccountId,event=proAuditEvent(action,[record.studyNo,record.title,name].filter(Boolean).join(' — '));proDocLogQueue=proDocLogQueue.catch(()=>{}).then(async()=>{if(!canEditIndex()||w!==JSON.stringify(workspace())||a!==msalInstance.getActiveAccount()?.homeAccountId)throw Error('Άλλαξε ο λογαριασμός');const root=await docRoot(),shared=await docChild(root,SHARED_DOCS,false);if(!shared)throw Error('Δεν βρέθηκε SharedDocuments');const log=await docChild(shared,'_Ιστορικό_Εφαρμογής',true);await docRequest(log+':/'+encodeURIComponent(event.at.replace(/[:.]/g,'-')+'_'+event.id+'.json')+':/content',{method:'PUT',headers:{'Content-Type':'application/json','If-None-Match':'*'},body:JSON.stringify(event)});}).catch(e=>{console.warn('Ιστορικό εγγράφων:',e.message);setStatus('Η ενέργεια ολοκληρώθηκε, αλλά δεν αποθηκεύτηκε το ιστορικό εγγράφου: '+e.message,'error');});return proDocLogQueue;}
-function proAuditRows(rows){const b=document.getElementById('proAuditRows');b.replaceChildren();for(const r of rows.sort((a,b)=>String(b.at).localeCompare(String(a.at)))){const tr=proNode('tr');for(const v of [r.at?new Date(r.at).toLocaleString('el-GR'):'—',r.actor||'—',r.action||'—',r.detail||''])tr.append(proNode('td',v));b.append(tr);}if(!rows.length){const tr=proNode('tr'),td=proNode('td','Δεν υπάρχουν καταγεγραμμένες ενέργειες.');td.colSpan=4;tr.append(td);b.append(tr);}}
+function proAuditRows(rows){const b=document.getElementById('proAuditRows');b.replaceChildren();for(const r of rows.sort((a,b)=>String(b.at).localeCompare(String(a.at)))){const tr=proNode('tr');for(const v of [r.at?formatDateTimeGR(r.at):'—',r.actor||'—',r.action||'—',r.detail||''])tr.append(proNode('td',v));b.append(tr);}if(!rows.length){const tr=proNode('tr'),td=proNode('td','Δεν υπάρχουν καταγεγραμμένες ενέργειες.');td.colSpan=4;tr.append(td);b.append(tr);}}
 function proOpenAudit(){if(!workspaceAdmin)return;document.getElementById('proAuditDialog').showModal();void proLoadAudit();}
 let proAuditGeneration=0;
 async function proLoadAudit(){if(!workspaceAdmin)return;const g=++proAuditGeneration,s=document.getElementById('proAuditStatus');s.textContent='Φόρτωση ιστορικού…';proAuditRows([]);const rows=[],errors=[];const settled=await Promise.allSettled([readJsonFile(DATA_FILE),readJsonFile(PAR_FILE)]);settled.forEach((v,i)=>{if(v.status==='fulfilled'){if(Array.isArray(v.value?.proAudit))rows.push(...v.value.proAudit);}else errors.push((i?'Παραλαβές':'Μητρώο')+': '+v.reason.message);});try{const shared=await docChild(await docRoot(),SHARED_DOCS,false);const folder=shared?await docChild(shared,'_Ιστορικό_Εφαρμογής',false):null;if(folder){const docs=(await docChildren(folder)).filter(f=>f.file&&f.name.endsWith('.json')).sort((a,b)=>b.name.localeCompare(a.name)).slice(0,30);for(let i=0;i<docs.length;i+=5){const batch=await Promise.allSettled(docs.slice(i,i+5).map(async f=>(await docRequest(driveItemURL(f.parentReference.driveId,f.id)+'/content')).json()));for(const x of batch)if(x.status==='fulfilled')rows.push(x.value);else errors.push('Αδυναμία ανάγνωσης καταγραφής εγγράφου');}}}catch(e){errors.push('Έγγραφα: '+e.message);}if(g!==proAuditGeneration||!workspaceAdmin)return;proAuditRows(rows);s.textContent=rows.length+' εγγραφές · έως 300 ανά βάση και 30 πρόσφατες ενέργειες εγγράφων.'+(errors.length?' Μερικά στοιχεία δεν φορτώθηκαν: '+errors.join(' | '):'');}
@@ -3128,11 +3147,11 @@ async function proCreateBackup(kind='manual'){if(proBackupJob)return proBackupJo
 async function proAutoBackup(){if(!workspaceAdmin||syncBase===null||document.hidden||syncBusy||recordFormBusy||documentsBusy||proRestoring)return;const day=proBackupScope()+':'+proBackupDay();if(day===proAutoLast)return;try{await proCreateBackup('daily');proAutoLast=day;}catch(e){console.warn('Αυτόματο αντίγραφο:',e.message);const s=document.getElementById('proBackupStatus');if(s)s.textContent='Αποτυχία αυτόματου αντιγράφου: '+e.message;}}
 function proOpenBackup(){if(!workspaceAdmin)return;document.getElementById('proBackupDialog').showModal();void proListBackups();}
 async function proManualBackup(){const s=document.getElementById('proBackupStatus');s.textContent='Δημιουργία αντιγράφου…';try{await proCreateBackup();await proListBackups();}catch(e){s.textContent='Αποτυχία: '+e.message;}}
-async function proListBackups(){if(!workspaceAdmin)return;const s=document.getElementById('proBackupStatus'),h=document.getElementById('proBackupList');s.textContent='Φόρτωση…';h.replaceChildren();try{const key=proBackupGuard(),path=await proEnsureBackupFolder(key),prefix=proBackupHash(proBackupScope())+'_';let next=path+':/children?$select=id,name,createdDateTime,size,file',items=[];while(next){const r=await proPrivateRequest(next,{},key);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();items.push(...(j.value||[]).filter(f=>f.file&&f.name.startsWith(prefix)&&f.name.endsWith('.json')));const url=j['@odata.nextLink'];if(url&&!url.startsWith(GROOT+'/'))throw Error('Μη έγκυρη συνέχεια Graph');next=url?url.slice(GROOT.length):'';}proBackupCheck(key);items.sort((a,b)=>String(b.createdDateTime).localeCompare(String(a.createdDateTime)));for(const f of items){const row=proNode('div',undefined,'pro-alert-row');row.append(proNode('strong',new Date(f.createdDateTime).toLocaleString('el-GR')+' · '+(f.name.includes('_daily_')?'Ημερήσιο':f.name.includes('_before_')?'Πριν από επαναφορά':'Χειροκίνητο')),proNode('span',formatStorageBytes(f.size)));const actions=proNode('div',undefined,'pro-feature-actions');for(const [label,fn] of [['Λήψη',()=>proDownloadBackup(f,key)],['Επαναφορά μητρώου',()=>proRestoreBackup(f,DATA_FILE,key)],['Επαναφορά παραλαβών',()=>proRestoreBackup(f,PAR_FILE,key)]]){const btn=proNode('button',label,'btn-gray');btn.type='button';btn.onclick=fn;actions.append(btn);}row.append(actions);h.append(row);}s.textContent=items.length+' αντίγραφα. Δεν διαγράφονται αυτόματα.';}catch(e){s.textContent='Αδυναμία: '+e.message;}}
+async function proListBackups(){if(!workspaceAdmin)return;const s=document.getElementById('proBackupStatus'),h=document.getElementById('proBackupList');s.textContent='Φόρτωση…';h.replaceChildren();try{const key=proBackupGuard(),path=await proEnsureBackupFolder(key),prefix=proBackupHash(proBackupScope())+'_';let next=path+':/children?$select=id,name,createdDateTime,size,file',items=[];while(next){const r=await proPrivateRequest(next,{},key);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();items.push(...(j.value||[]).filter(f=>f.file&&f.name.startsWith(prefix)&&f.name.endsWith('.json')));const url=j['@odata.nextLink'];if(url&&!url.startsWith(GROOT+'/'))throw Error('Μη έγκυρη συνέχεια Graph');next=url?url.slice(GROOT.length):'';}proBackupCheck(key);items.sort((a,b)=>String(b.createdDateTime).localeCompare(String(a.createdDateTime)));for(const f of items){const row=proNode('div',undefined,'pro-alert-row');row.append(proNode('strong',formatDateTimeGR(f.createdDateTime)+' · '+(f.name.includes('_daily_')?'Ημερήσιο':f.name.includes('_before_')?'Πριν από επαναφορά':'Χειροκίνητο')),proNode('span',formatStorageBytes(f.size)));const actions=proNode('div',undefined,'pro-feature-actions');for(const [label,fn] of [['Λήψη',()=>proDownloadBackup(f,key)],['Επαναφορά μητρώου',()=>proRestoreBackup(f,DATA_FILE,key)],['Επαναφορά παραλαβών',()=>proRestoreBackup(f,PAR_FILE,key)]]){const btn=proNode('button',label,'btn-gray');btn.type='button';btn.onclick=fn;actions.append(btn);}row.append(actions);h.append(row);}s.textContent=items.length+' αντίγραφα. Δεν διαγράφονται αυτόματα.';}catch(e){s.textContent='Αδυναμία: '+e.message;}}
 async function proGetBackup(f,key){proBackupCheck(key);const r=await proPrivateRequest('/me/drive/items/'+encodeURIComponent(f.id)+'/content',{},key);if(!r.ok)throw Error('Ανάγνωση HTTP '+r.status);const b=await r.json();if(b.format!=='symvaseis-backup-v1'||b.scope!==proBackupScope()||!Array.isArray(b.data?.[DATA_FILE]?.records)||!Array.isArray(b.data?.[PAR_FILE]?.contracts))throw Error('Το αντίγραφο δεν αντιστοιχεί στον χώρο εργασίας.');return b;}
 async function proDownloadBackup(f,key){try{const b=await proGetBackup(f,key);downloadTextFile(f.name,JSON.stringify(b,null,2));}catch(e){alert(e.message);}}
 let proRestoring=false;
-async function proRestoreBackup(f,name,key){if(proRestoring||proBackupJob)return;const s=document.getElementById('proBackupStatus'),label=name===DATA_FILE?'ΜΗΤΡΩΟ':'ΠΑΡΑΛΑΒΕΣ';if(!confirm('Επαναφορά '+label+' από '+new Date(f.createdDateTime).toLocaleString('el-GR')+'; Θα αντικατασταθεί ολόκληρη η επιλεγμένη βάση. Κλείσε την εφαρμογή σε άλλους υπολογιστές.'))return;if(prompt('Πληκτρολόγησε ΕΠΑΝΑΦΟΡΑ για επιβεβαίωση.')!=='ΕΠΑΝΑΦΟΡΑ')return;proRestoring=true;try{proBackupCheck(key);if(syncBusy||recordFormBusy||documentsBusy||!sameSync(records,syncBase))throw Error('Υπάρχουν εκκρεμείς αλλαγές.');const b=await proGetBackup(f,key);const old=await proReadDbMeta(name);await proCreateBackup('before');const fresh=await proReadDbMeta(name);if(old.eTag!==fresh.eTag)throw Error('Η βάση άλλαξε. Η επαναφορά ακυρώθηκε.');proBackupCheck(key);const data=b.data[name];const currentAudit=await readJsonFile(name);proBackupCheck(key);data.proAudit=proAppendAudit(currentAudit,[proAuditEvent('Επαναφορά αντιγράφου',label+' · '+f.name)]);const r=await graph(proDbURL(name)+':/content',{method:'PUT',headers:{'Content-Type':'application/json','If-Match':fresh.eTag},body:JSON.stringify(data,null,2)});if(!r.ok)throw Error('Η επαναφορά δεν ολοκληρώθηκε (HTTP '+r.status+').');alert('Η επαναφορά ολοκληρώθηκε. Η εφαρμογή θα επαναφορτωθεί.');location.reload();}catch(e){s.textContent='Αποτυχία: '+e.message;}finally{proRestoring=false;}}
+async function proRestoreBackup(f,name,key){if(proRestoring||proBackupJob)return;const s=document.getElementById('proBackupStatus'),label=name===DATA_FILE?'ΜΗΤΡΩΟ':'ΠΑΡΑΛΑΒΕΣ';if(!confirm('Επαναφορά '+label+' από '+formatDateTimeGR(f.createdDateTime)+'; Θα αντικατασταθεί ολόκληρη η επιλεγμένη βάση. Κλείσε την εφαρμογή σε άλλους υπολογιστές.'))return;if(prompt('Πληκτρολόγησε ΕΠΑΝΑΦΟΡΑ για επιβεβαίωση.')!=='ΕΠΑΝΑΦΟΡΑ')return;proRestoring=true;try{proBackupCheck(key);if(syncBusy||recordFormBusy||documentsBusy||!sameSync(records,syncBase))throw Error('Υπάρχουν εκκρεμείς αλλαγές.');const b=await proGetBackup(f,key);const old=await proReadDbMeta(name);await proCreateBackup('before');const fresh=await proReadDbMeta(name);if(old.eTag!==fresh.eTag)throw Error('Η βάση άλλαξε. Η επαναφορά ακυρώθηκε.');proBackupCheck(key);const data=b.data[name];const currentAudit=await readJsonFile(name);proBackupCheck(key);data.proAudit=proAppendAudit(currentAudit,[proAuditEvent('Επαναφορά αντιγράφου',label+' · '+f.name)]);const r=await graph(proDbURL(name)+':/content',{method:'PUT',headers:{'Content-Type':'application/json','If-Match':fresh.eTag},body:JSON.stringify(data,null,2)});if(!r.ok)throw Error('Η επαναφορά δεν ολοκληρώθηκε (HTTP '+r.status+').');alert('Η επαναφορά ολοκληρώθηκε. Η εφαρμογή θα επαναφορτωθεί.');location.reload();}catch(e){s.textContent='Αποτυχία: '+e.message;}finally{proRestoring=false;}}
 window.addEventListener('DOMContentLoaded',()=>{setTimeout(proAutoBackup,12000);setInterval(()=>{proRefreshBadge();void proAutoBackup();},60000);});
 
 </script>
@@ -3269,5 +3288,28 @@ html.pro-dark #contractCardDialog .ccard-actions{background:#203248!important;bo
 input:not([type]),input[type="text"],input[type="search"],textarea,input[type="email"],input[type="url"]{text-transform:none!important}
 #cc-panel input,#cc-panel textarea,#cc-root input,#cc-text,#fExcelPath,#excelPath,[data-preserve-case]{text-transform:none!important}
 </style>
+<script>
+(function installGreekDates(){
+ const nativeValue=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+ const nativeDisabled=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'disabled');
+ for(const date of document.querySelectorAll('input[type="date"]')){
+  const wrap=document.createElement('span');wrap.style.cssText='display:flex;align-items:center;gap:6px;position:relative;margin-top:5px;width:100%;max-width:100%';
+  date.parentNode.insertBefore(wrap,date);wrap.appendChild(date);
+  const text=document.createElement('input');text.type='text';text.placeholder='ΗΗ/ΜΜ/ΕΕΕΕ';text.inputMode='text';text.maxLength=10;text.autocomplete='off';text.setAttribute('aria-label',(date.closest('label')?.firstChild?.textContent?.trim()||'Ημερομηνία')+' (ΗΗ/ΜΜ/ΕΕΕΕ)');text.style.cssText='width:145px;min-width:0;max-width:100%;text-transform:none';wrap.insertBefore(text,date);
+  date.lang='el-GR';date.tabIndex=-1;date.setAttribute('aria-hidden','true');date.style.cssText='position:absolute;right:0;bottom:0;width:38px;height:38px;opacity:0;pointer-events:none';
+  const button=document.createElement('button');button.type='button';button.textContent='📅';button.setAttribute('aria-label','Άνοιγμα ημερολογίου');button.title='Άνοιγμα ημερολογίου';button.style.cssText='flex:0 0 auto;padding:6px 9px;min-width:34px';wrap.appendChild(button);
+  const sync=()=>{text.value=formatDateGR(nativeValue.get.call(date));text.setCustomValidity('');};
+  const syncDisabled=()=>{text.disabled=button.disabled=nativeDisabled.get.call(date);};
+  Object.defineProperty(date,'value',{configurable:true,get(){return nativeValue.get.call(this)},set(v){nativeValue.set.call(this,dateISO(v));sync();}});
+  Object.defineProperty(date,'disabled',{configurable:true,get(){return nativeDisabled.get.call(this)},set(v){nativeDisabled.set.call(this,v);syncDisabled();}});
+  const update=()=>{const iso=dateISO(text.value);nativeValue.set.call(date,iso);text.setCustomValidity(text.value.trim()&&!iso?'Συμπλήρωσε έγκυρη ημερομηνία ΗΗ/ΜΜ/ΕΕΕΕ':'');date.dispatchEvent(new Event('change',{bubbles:true}));};
+  text.addEventListener('input',update);text.addEventListener('blur',()=>{if(date.value)sync();});
+  date.addEventListener('input',sync);date.addEventListener('change',()=>{if(date.value)sync();});
+  date.form?.addEventListener('reset',()=>queueMicrotask(sync));
+  button.addEventListener('click',()=>{try{if(typeof date.showPicker==='function'){date.showPicker();return;}}catch{}text.focus();});
+  sync();syncDisabled();
+ }
+})();
+</script>
 </body>
 </html>
