@@ -829,6 +829,14 @@ html.pro-dark #cc-panel a{color:#a5d5ff!important}
  }
 }
 </style>
+<style id="study-stacked-words-style">
+/* Studies only: each complete word gets its own line. */
+body.studies-view #contractsTable tbody td.study-stacked-words {
+  white-space:nowrap!important; overflow-wrap:normal!important;
+  word-break:normal!important; hyphens:none!important;
+  text-align:center!important; vertical-align:middle!important;
+}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -2348,8 +2356,8 @@ function render(){
         <button class="contract-docs-launch" data-study-docs>📁 ΑΡΧΕΙΑ</button>
         ${count?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΕΙΣ ('+count+')</button><button class="btn-green study-promote" data-add-contract>+ ΣΥΜΒΑΣΗ / ΟΜΑΔΑ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
       </div></td>
-      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
-      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td>${esc(toUpperText(r.responsibleDirectorate||""))}</td><td class="study-linked-contracts">${studyContractLinks(linked)}</td><td><span class="badge ${count?'active':'no-contract'}">${count?'ΣΥΜΒΑΣΕΙΣ: '+count:'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
+      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td class="study-stacked-words">${toUpperText(r.execution||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td>
+      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td class="study-stacked-words">${toUpperText(r.responsibleDirectorate||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td><td class="study-linked-contracts">${studyContractLinks(linked)}</td><td><span class="badge ${count?'active':'no-contract'}">${count?'ΣΥΜΒΑΣΕΙΣ: '+count:'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
       const edit=tr.querySelector('[data-edit-study]');edit.hidden=!canEditIndex();edit.addEventListener('click',()=>editRecord(r.id,'study'));
       tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
       tr.querySelector('[data-promote-study]')?.addEventListener('click',()=>registerContractFromStudy(r.id));
