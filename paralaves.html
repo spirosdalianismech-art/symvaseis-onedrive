@@ -1597,17 +1597,61 @@ async function chooseExcelItem(item){
 
 
 function toUpperText(v){
-  return String(v ?? "").toLocaleUpperCase("el-GR");
+  // Preserve email-like tokens (including while the address is being entered)
+  // and explicit web links; transform ordinary text, not technical identifiers.
+  return String(v ?? '').split(/(\s+)/u).map(part =>
+    part.includes('@') || /^(?:https?:\/\/|www\.)/i.test(part) ? part : part.toLocaleUpperCase('el-GR')
+  ).join('');
 }
 function enableUppercaseInputs(){
-  document.querySelectorAll('input[type="text"], textarea').forEach(el=>{
-    el.addEventListener("input",()=>{
-      const start=el.selectionStart, end=el.selectionEnd;
-      el.value=toUpperText(el.value);
-      try{el.setSelectionRange(start,end)}catch{}
-    });
-    el.addEventListener("blur",()=>{ el.value=toUpperText(el.value); });
-  });
+  if(window.__symUppercaseInputsEnabled)return;
+  window.__symUppercaseInputsEnabled=true;
+  const selector='input:not([type]),input[type="text"],input[type="search"],textarea';
+  const excluded='#cc-panel,#cc-root,#cc-text,#fExcelPath,#excelPath,[data-preserve-case]';
+  const previous=new WeakMap();
+  function eligible(el){
+    return el instanceof HTMLElement && el.matches(selector) && !el.readOnly && !el.disabled && !el.closest(excluded) && !['numeric','decimal','email','url','tel'].includes(el.inputMode);
+  }
+  function rawOffset(raw, shown, pos){
+    if(raw.length===shown.length)return pos;
+    if(pos<=0)return 0;
+    if(pos>=shown.length)return raw.length;
+    for(let i=1;i<=raw.length;i++)if(toUpperText(raw.slice(0,i)).length>=pos)return i;
+    return raw.length;
+  }
+  function uppercaseField(el){
+    if(!eligible(el))return;
+    const value=el.value, prior=previous.get(el);
+    let raw=value, caretRaw=el.selectionStart, endRaw=el.selectionEnd;
+    const direction=el.selectionDirection;
+    if(prior && prior.shown===value){raw=prior.raw;caretRaw=caretRaw===null?null:rawOffset(raw,value,caretRaw);endRaw=endRaw===null?null:rawOffset(raw,value,endRaw);}
+    else if(prior){
+      // Preserve the original characters through incremental edits so typing @
+      // can restore the original case of the preceding email username.
+      const a=prior.shown,b=value;
+      let left=0,right=0;
+      while(left<Math.min(a.length,b.length)&&a[left]===b[left])left++;
+      while(right<Math.min(a.length,b.length)-left&&a[a.length-1-right]===b[b.length-1-right])right++;
+      const lo=rawOffset(prior.raw,a,left),hi=rawOffset(prior.raw,a,a.length-right);
+      const inserted=b.slice(left,b.length-right);
+      raw=prior.raw.slice(0,lo)+inserted+prior.raw.slice(hi);
+      const map=p=>p===null?null:p<=left?rawOffset(prior.raw,a,p):p<=b.length-right?lo+p-left:lo+inserted.length+rawOffset(prior.raw,a,a.length-(b.length-p))-hi;
+      caretRaw=map(caretRaw);endRaw=map(endRaw);
+    }
+    const upper=toUpperText(raw);
+    previous.set(el,{raw,shown:upper});
+    if(value===upper)return;
+    el.value=upper;
+    if(caretRaw!==null&&endRaw!==null){
+      try{el.setSelectionRange(toUpperText(raw.slice(0,caretRaw)).length,toUpperText(raw.slice(0,endRaw)).length,direction||'none');}catch{}
+    }
+  }
+  document.addEventListener('focusin',e=>{if(eligible(e.target)){const el=e.target;const p=previous.get(el);if(!p||p.shown!==el.value)previous.set(el,{raw:el.value,shown:el.value});}},true);
+  document.addEventListener('beforeinput',e=>{if(eligible(e.target)){const el=e.target;const p=previous.get(el);if(!p||p.shown!==el.value)previous.set(el,{raw:el.value,shown:el.value});}},true);
+  document.addEventListener('input',e=>{if(!e.isComposing)uppercaseField(e.target);},true);
+  document.addEventListener('compositionend',e=>uppercaseField(e.target),true);
+  document.addEventListener('change',e=>uppercaseField(e.target),true);
+  document.addEventListener('focusout',e=>uppercaseField(e.target),true);
 }
 
 function normalizeParalavesText(){
@@ -2767,5 +2811,10 @@ window.addEventListener('storage',e=>{if(e.key===proPrefKey()) {proAppliedKey=''
 window.addEventListener('DOMContentLoaded',()=>{proApplyPrefs();setInterval(()=>{if(proAppliedKey!==proPrefKey())proApplyPrefs();},1500);});
 
 </script>
+<style id="sym-uppercase-display">
+/* Actual input values are converted by JS, not visually disguised with CSS. */
+input:not([type]),input[type="text"],input[type="search"],textarea,input[type="email"],input[type="url"]{text-transform:none!important}
+#cc-panel input,#cc-panel textarea,#cc-root input,#cc-text,#fExcelPath,#excelPath,[data-preserve-case]{text-transform:none!important}
+</style>
 </body>
 </html>
