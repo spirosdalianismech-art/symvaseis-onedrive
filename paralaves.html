@@ -227,6 +227,51 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
 .pro-dark .table-wrap tbody tr.contract-red{background:#502d38!important}.pro-dark .table-wrap tbody tr.contract-gold{background:#514424!important}.pro-dark .table-wrap tbody tr.contract-red td,.pro-dark .table-wrap tbody tr.contract-gold td{color:#f5e4d8!important}@media screen{html[data-pro-font=large] :is(body,table,th,td,input,select,textarea,button){font-size:15px!important}html[data-pro-font=small] :is(body,table,th,td,input,select,textarea,button){font-size:12px!important}}@media(max-width:600px){.pro-feature-body{padding:12px}.pro-chart-row{grid-template-columns:1fr 1fr}.pro-chart-row strong{grid-column:2}.pro-kpi strong{font-size:18px}}
 </style>
 
+
+<style id="pro-contrast-fix">
+@media screen {
+/* Every surface has a matching foreground; preserve light status colours only with dark text. */
+html.pro-dark :is(header,.dialog-head,.budget-head,#budgetDialog .budget-head,#editReceiptDialog>div:first-child,#pickerDialog>div:first-child){background:#173651!important;color:#f1f5f9!important}
+html.pro-dark :is(header,.dialog-head,.budget-head) :is(h1,h2,h3,p,strong,span){color:inherit}
+html.pro-dark :is(.dept-filter,.workflow-tabs,.pro-link,.pro-items .dept-filter,.docs-folder,.docs-folder h3,.docs-toolbar,.actions[popover],#receiptActions,.onedrive-storage,#initialScreen){background:#1b2a3c!important;color:#e0e8f4!important;border-color:#485c72!important}
+html.pro-dark :is(.pro-items,.settings-items,.actions[popover]) button,html.pro-dark :is(.workflow-tabs button,.budget-nav,.pro-navrow #openReceiptsBtn,.study-contract-link){background:#243b52!important;color:#e8f1fa!important;border-color:#485c72!important}
+html.pro-dark :is(.pro-items,.settings-items,.actions[popover]) button:hover,html.pro-dark :is(.workflow-tabs button[aria-pressed=true],.pro-navrow .pro-link[aria-current],.pro-col-label:hover,.study-contract-link:hover,.pro-menu[open]>summary,.settings-menu[open]>summary){background:#345775!important;color:#fff!important}
+html.pro-dark :is(.muted,.help,.file-group-title,.pro-menu-label,.pro-col-label){color:#bdcfe2!important}
+html.pro-dark :is(input,textarea)::placeholder{color:#a8bbce!important;opacity:1}
+html.pro-dark :is(.status-ok,.ok,#excelAudit.audit-ok,.active){background:#dcfce7!important;color:#14532d!important}
+html.pro-dark :is(.status-error,.err,#excelAudit.audit-error,.form-error,.badge.expired){background:#fee2e2!important;color:#7f1d1d!important}
+html.pro-dark :is(.badge.soon,#excelAudit.audit-warn){background:#fef3c7!important;color:#78350f!important}
+html.pro-dark .badge.no-contract{background:#e5e7eb!important;color:#273449!important}
+html.pro-dark .readonly-note{background:#edf5ff!important;color:#173b61!important}
+html.pro-dark :is(.positive){color:#86efac!important}html.pro-dark :is(.negative){color:#fca5a5!important}
+html.pro-dark #budgetTable td.budget-low{background:#fee2e2!important;color:#7f1d1d!important}
+html.pro-dark .table-wrap tbody tr.zero-balance{background:#502d38!important}
+html.pro-dark .table-wrap tbody tr.zero-balance td{background:#502d38!important;color:#ffe4e6!important}
+html.pro-dark .table-wrap tbody tr.contract-red td{background:#502d38!important;color:#ffe4e6!important}
+html.pro-dark .table-wrap tbody tr.contract-gold td{background:#514424!important;color:#ffedc5!important}
+html.pro-dark :is(#itemsTable,#dateHistoryTable) tbody tr:nth-child(odd)>td{background:#172536!important;color:#e0e8f4!important}
+html.pro-dark :is(#itemsTable,#dateHistoryTable) tbody tr:nth-child(even)>td{background:#203248!important;color:#e0e8f4!important}
+html.pro-dark :is(#itemsTable,#dateHistoryTable) tfoot td,html.pro-dark #dateHistoryTable :is(.day-heading,.day-total) td,html.pro-dark #dateHistoryTable td.total-col{background:#30465e!important;color:#f1f5f9!important;border-color:#60758b!important}
+html.pro-dark :is(#itemsTable,#dateHistoryTable) td :is(.positive,.negative){font-weight:700}
+/* Inline pale info panels in the receipts forms. */
+html.pro-dark :is([style*="background:#e9e1f6"],[style*="background:#ede9fe"],[style*="background:#eff6ff"],[style*="background:#f0fdf4"],[style*="background:#fff9e9"],[style*="background:#fff7df"],[style*="background:#edf3f8"],[style*="background:#fff;"]){background:#243b52!important;color:#e8f1fa!important;border-color:#60758b!important}
+html.pro-dark :is([style*="background:#e9e1f6"],[style*="background:#ede9fe"],[style*="background:#eff6ff"],[style*="background:#f0fdf4"],[style*="background:#fff9e9"],[style*="background:#fff7df"],[style*="background:#edf3f8"],[style*="background:#fff;"]) :is(label,span,strong,p,small){color:inherit!important}
+/* Chat: explicitly pair text and backgrounds, independent of the app's global styles. */
+html.pro-dark #cc-root{color:#e0e8f4}
+html.pro-dark #cc-panel{background:#172536!important;color:#e0e8f4!important;border-color:#485c72!important}
+html.pro-dark #cc-panel :is(.cc-head,.cc-status,.cc-side,.cc-compose,.cc-controls){background:#203248!important;color:#e0e8f4!important;border-color:#485c72!important}
+html.pro-dark #cc-panel .cc-bubble{background:#293e55!important;color:#f1f5f9!important}
+html.pro-dark #cc-panel .cc-mine{background:#244c70!important;color:#f1f5f9!important}
+html.pro-dark :is(#cc-root,#cc-panel) button{background:#29435c!important;color:#f1f5f9!important;border-color:#60758b!important}
+html.pro-dark :is(#cc-root,#cc-panel) button:hover,html.pro-dark #cc-panel .cc-selected{background:#3b5f80!important;color:#fff!important}
+html.pro-dark #cc-panel .cc-send{background:#1766b0!important;color:#fff!important}
+html.pro-dark #cc-panel :is(.cc-bubble small,.cc-side small,.cc-muted,.cc-typing){color:#c4d5e6!important}
+html.pro-dark #cc-panel .cc-on{color:#86efac!important}
+html.pro-dark #cc-panel a{color:#a5d5ff!important}
+}
+@media print{html.pro-dark{color-scheme:light}html.pro-dark body{background:white!important;color:black!important}html.pro-dark :is(header,.panel,.card,.contract-head,.table-wrap,table,tbody,tr,th,td){background:white!important;color:black!important;border-color:#aaa!important}html.pro-dark :is(.label,.value,.muted,.help){color:#222!important}#cc-root,#cc-panel{display:none!important}}
+</style>
+
 </head>
 <body class="initial-loading collaborator">
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
@@ -2700,7 +2745,7 @@ document.addEventListener('focusout',e=>{if(isReceiptCurrency(e.target))formatRe
 <!-- Εσωτερική επικοινωνία: ανεξάρτητο πρόσθετο -->
 <link rel="stylesheet" href="chat.css?v=2">
 <script src="chat-config.js?v=2"></script>
-<script src="chat.js?v=2"></script>
+<script src="chat.js?v=3-single"></script>
 <dialog id="proPrefsDialog" class="pro-feature-dialog" style="width:min(490px,95vw)"><div class="dialog-head"><h2>Προσωπικές ρυθμίσεις</h2><button type="button" onclick="this.closest('dialog').close()">✕</button></div><div class="pro-feature-body"><label class="pro-prefs-row">Σκοτεινή λειτουργία <input type="checkbox" id="proTheme"></label><label class="pro-prefs-row">Μέγεθος κειμένου <select id="proFont"><option value="small">Μικρό</option><option value="normal">Κανονικό</option><option value="large">Μεγάλο</option></select></label><p class="pro-muted">Οι προτιμήσεις και οι επιλογές στηλών του μητρώου αποθηκεύονται σε αυτόν τον browser ανά λογαριασμό και χώρο εργασίας.</p><div class="pro-feature-actions"><button type="button" onclick="proCommitPrefs()">Αποθήκευση</button><button type="button" onclick="proResetPrefs()">Επαναφορά προεπιλογών</button></div></div></dialog>
 
 <script>
