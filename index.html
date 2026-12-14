@@ -786,17 +786,17 @@ html.pro-dark #cc-panel a{color:#a5d5ff!important}
  }
  body:not(.studies-view) #contractsTable tr > :is(th,td) {
    min-width:0!important; max-width:none!important; width:auto!important;
-   white-space:normal!important; overflow-wrap:anywhere!important;
-   word-break:normal!important; padding-inline:4px!important;
+   white-space:normal!important; overflow-wrap:normal!important;
+   word-break:normal!important; hyphens:none!important; padding-inline:4px!important;
  }
  body:not(.studies-view) #contractsTable thead th {height:auto; padding-block:8px!important;}
  body:not(.studies-view) #contractsTable td.num {white-space:nowrap!important;overflow-wrap:normal!important;}
  body:not(.studies-view) #contractsTable td:nth-child(13) {white-space:nowrap!important;overflow-wrap:normal!important;}
- body:not(.studies-view) #contractsTable .badge {white-space:normal!important;overflow-wrap:anywhere;max-width:100%;text-align:center;}
+ body:not(.studies-view) #contractsTable .badge {white-space:normal!important;overflow-wrap:normal;max-width:100%;text-align:center;}
  body:not(.studies-view) #contractsTable .pro-rowtrigger {max-width:100%;padding-inline:8px;}
- body:not(.studies-view) #contractsTable .contract-number-cell {overflow-wrap:anywhere!important;}
+ body:not(.studies-view) #contractsTable .contract-number-cell {overflow-wrap:normal!important;}
  body:not(.studies-view) #contractsTable .actions:not([popover]) {display:flex;flex-direction:column;white-space:normal;}
- body:not(.studies-view) #contractsTable .actions:not([popover]) button {white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+ body:not(.studies-view) #contractsTable .actions:not([popover]) button {white-space:normal;overflow-wrap:normal;max-width:100%;}
  body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(1) {width:var(--contract-col-1,auto)!important;}
  body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(2) {width:var(--contract-col-2,auto)!important;}
  body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(3) {width:var(--contract-col-3,auto)!important;}
@@ -822,6 +822,10 @@ html.pro-dark #cc-panel a{color:#a5d5ff!important}
  body:not(.studies-view) #contractsTable > :is(thead,tbody) > tr > :is(th,td) {
    text-align:center!important;
    vertical-align:middle!important;
+ }
+ body:not(.studies-view) #contractsTable > :is(thead,tbody) > tr > :is(th,td):nth-child(5):not([colspan]) {text-align:left!important;}
+ body:not(.studies-view) #contractsTable > :is(thead,tbody) > tr > :is(th,td) :not([popover], [popover] *) {
+   overflow-wrap:normal!important; word-break:normal!important; hyphens:none!important;
  }
 }
 </style>
@@ -3088,6 +3092,45 @@ window.addEventListener('DOMContentLoaded',()=>{setTimeout(proAutoBackup,12000);
       const sample=table.tBodies[0]?.rows[0]?.cells[6]||headers[6];
       const f=sample?getComputedStyle(sample):null, scale=Math.max(1,(parseFloat(f?.fontSize)||12)/12);
       const low=minimum.map(n=>Math.ceil(n*scale)), high=preferred.map(n=>Math.ceil(n*scale));
+      // Measure whole words in actual fonts: never squeeze a column below its longest word.
+      // Cache repeated words (departments, status, etc.) within each remeasurement.
+      if(ctx){
+        const widths=new Map();
+        const px=v=>parseFloat(v)||0;
+        function textWidth(text,st){
+          const font=`${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+          const spacing=px(st.letterSpacing), key=font+'|'+spacing+'|'+text;
+          if(!widths.has(key)){ctx.font=font;widths.set(key,ctx.measureText(text).width+Math.max(0,spacing)*Array.from(text).length);}
+          return widths.get(key);
+        }
+        function cellMinimum(cell){
+          if(!cell||cell.colSpan!==1)return 0;
+          const st=getComputedStyle(cell), inset=px(st.paddingLeft)+px(st.paddingRight)+px(st.borderLeftWidth)+px(st.borderRightWidth)+4;
+          let need=0;
+          const walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
+          while(walker.nextNode()){
+            const n=walker.currentNode,el=n.parentElement;
+            if(!el||el.closest('[popover],[hidden]'))continue;
+            const text=n.textContent.trim();if(!text)continue;
+            const style=getComputedStyle(el);
+            let extra=0;
+            for(let parent=el;parent&&parent!==cell;parent=parent.parentElement){
+              const ps=getComputedStyle(parent);
+              extra+=px(ps.paddingLeft)+px(ps.paddingRight)+px(ps.borderLeftWidth)+px(ps.borderRightWidth);
+            }
+            // NBSP is not a break opportunity; keep it within the measured word.
+            const parts=style.whiteSpace==='nowrap'?[text]:text.split(/[ \t\r\n\f]+/);
+            for(const word of parts)need=Math.max(need,textWidth(word,style)+extra);
+          }
+          return Math.ceil(need+inset);
+        }
+        for(let i=0;i<headers.length;i++)low[i]=Math.max(low[i],cellMinimum(headers[i]));
+        for(const row of table.tBodies[0]?.rows||[]){
+          if(row.cells.length!==headers.length)continue;
+          for(let i=0;i<headers.length;i++)low[i]=Math.max(low[i],cellMinimum(row.cells[i]));
+        }
+        for(let i=0;i<high.length;i++)high[i]=Math.max(high[i],low[i]);
+      }
       // Preserve whole currency values and dates, including larger personal font sizes.
       if(ctx) for(const i of [6,9,10,11,12]){
         let need=low[i];
