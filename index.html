@@ -702,15 +702,41 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
 </style>
 <script>
 function proBudgetSummary(){const sum=i=>budgetRows.reduce((a,r)=>a+(Number.isFinite(r[i])?r[i]:0),0);for(const [id,val] of [['proBudgetTotal',budgetEuro.format(sum(4))],['proBudgetCount',String(budgetRows.length)],['proBudgetFree',budgetEuro.format(sum(10))]])document.getElementById(id).textContent=budgetRows.length?val:'—';}
+var proActiveRowMenu=null;
+function proCloseRowMenu(restoreFocus=false){
+ const entry=proActiveRowMenu;if(!entry)return;proActiveRowMenu=null;
+ const {menu,row,cell}=entry;
+ if(typeof menu.hidePopover==='function'&&menu.matches(':popover-open'))menu.hidePopover();
+ menu.classList.remove('pro-rowmenu-open');row.classList.remove('pro-rowmenu-active');row.setAttribute('aria-expanded','false');
+ if(cell.isConnected)cell.append(menu);else menu.remove();
+ if(restoreFocus&&row.isConnected)row.focus({preventScroll:true});
+}
+function proOpenRowMenu(row,menu,cell,event){
+ if(proActiveRowMenu?.row===row){proCloseRowMenu(true);return;}
+ proCloseRowMenu();document.body.append(menu);proActiveRowMenu={menu,row,cell};
+ menu.classList.add('pro-rowmenu-open');row.classList.add('pro-rowmenu-active');row.setAttribute('aria-expanded','true');
+ if(typeof menu.showPopover==='function')menu.showPopover();
+ const r=row.getBoundingClientRect(),m=menu.getBoundingClientRect(),keyboard=event.type==='keydown';
+ const x=keyboard?Math.max(8,r.left+12):event.clientX,y=keyboard?r.bottom:event.clientY;
+ menu.style.left=Math.max(8,Math.min(x,innerWidth-m.width-8))+'px';
+ menu.style.top=Math.max(8,Math.min(y+6,innerHeight-m.height-8))+'px';
+ if(keyboard)[...menu.querySelectorAll('button')].find(b=>!b.disabled&&!b.hidden&&getComputedStyle(b).display!=='none')?.focus();
+}
 function proDecorateRows(){
  for(const a of document.querySelectorAll('#contractsBody .actions:not([popover])')){
-  if(typeof a.showPopover!=='function')continue;
-  a.setAttribute('popover','auto');const trigger=document.createElement('button');trigger.type='button';trigger.className='pro-rowtrigger';trigger.textContent='⋯';trigger.setAttribute('aria-label','Ενέργειες εγγραφής');trigger.setAttribute('aria-expanded','false');a.before(trigger);
+  const row=a.closest('tr'),cell=a.closest('td');if(!row||!cell)continue;
+  a.setAttribute('popover','manual');a.setAttribute('role','group');a.setAttribute('aria-label','Ενέργειες εγγραφής');
+  row.classList.add('pro-clickable-row');row.tabIndex=0;row.setAttribute('aria-expanded','false');row.title='Κλικ για ενέργειες εγγραφής';
   for(const b of a.querySelectorAll('button')){if(b.textContent.trim()==='✎')b.textContent='ΕΠΕΞΕΡΓΑΣΙΑ';}
-  trigger.addEventListener('click',()=>{if(a.matches(':popover-open')){a.hidePopover();return;}a.showPopover();const r=trigger.getBoundingClientRect();const m=a.getBoundingClientRect();a.style.left=Math.max(8,Math.min(r.left,innerWidth-m.width-8))+'px';a.style.top=Math.max(8,Math.min(r.bottom+5,innerHeight-m.height-8))+'px';});
-  a.addEventListener('toggle',()=>trigger.setAttribute('aria-expanded',String(a.matches(':popover-open'))));a.addEventListener('click',e=>{if(e.target.closest('button')&&a.matches(':popover-open'))a.hidePopover();});
+  row.addEventListener('click',e=>{if(e.target.closest('button,a,input,select,textarea,label,[popover]'))return;if(window.getSelection()?.toString())return;proOpenRowMenu(row,a,cell,e);});
+  row.addEventListener('keydown',e=>{if(e.target!==row||!['Enter',' '].includes(e.key))return;e.preventDefault();proOpenRowMenu(row,a,cell,e);});
+  a.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('button').disabled)proCloseRowMenu();},true);
  }
 }
+document.addEventListener('pointerdown',e=>{const entry=proActiveRowMenu;if(entry&&!entry.menu.contains(e.target)&&!entry.row.contains(e.target))proCloseRowMenu();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&proActiveRowMenu){e.preventDefault();proCloseRowMenu(true);}});
+window.addEventListener('resize',()=>proCloseRowMenu());
+document.addEventListener('scroll',e=>{if(proActiveRowMenu&&!proActiveRowMenu.menu.contains(e.target))proCloseRowMenu();},true);
 var proColumnState;var proColumnView;
 function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()};const view=document.body.classList.contains('studies-view')?'studies':'contracts';const title=view==='studies'?'Μελέτες':'Συμβάσεις';document.getElementById('proPageTitle').textContent=title;document.getElementById('proPageSub').textContent=view==='studies'?'Παρακολούθηση μελετών και συνδεδεμένων συμβάσεων.':'Παρακολούθηση συμβάσεων, υπολοίπων και προθεσμιών.';document.getElementById('proTableTitle').textContent=view==='studies'?'Μητρώο μελετών':'Μητρώο συμβάσεων';const hs=[...document.querySelectorAll('#contractsTable thead th')];const hidden=proColumnState[view];let st=document.getElementById('proColumnStyles');if(!st){st=document.createElement('style');st.id='proColumnStyles';document.head.append(st);}st.textContent='@media screen{'+[...hidden].map(i=>`#contractsTable tr>*:nth-child(${i}){display:none!important}`).join('')+'}';const box=document.getElementById('proCols');if(proColumnView===view&&box.children.length)return;proColumnView=view;box.replaceChildren();hs.forEach((h,i)=>{if(!i)return;const l=document.createElement('label');l.className='pro-col-label';const c=document.createElement('input');c.type='checkbox';c.checked=!hidden.has(i+1);c.addEventListener('change',()=>{c.checked?hidden.delete(i+1):hidden.add(i+1);proSaveColumns();proColumns();});l.append(c, h.innerText.replace(/\s+/g,' '));box.append(l);});}
 </script>
@@ -845,6 +871,16 @@ body.studies-view #contractsTable tbody td.study-stacked-words {
 .execution-preview {text-align:left;line-height:1.25;}
 .execution-preview:empty {display:none;}
 #contractCardDialog .execution-card dd {white-space:pre-line;}
+</style>
+<style id="row-action-menu-style">
+#contractsTable>thead>tr>th:first-child,#contractsTable>tbody>tr>td:first-child:not([colspan]){display:none!important}
+#contractsBody>tr.pro-clickable-row{cursor:pointer}
+#contractsBody>tr.pro-clickable-row:focus-visible{outline:2px solid #3386be;outline-offset:-2px}
+#contractsBody>tr.pro-rowmenu-active>td{box-shadow:inset 0 1px #3386be,inset 0 -1px #3386be}
+body>.actions.pro-rowmenu-open{display:grid!important;grid-template-columns:1fr!important;position:fixed;inset:auto;margin:0;min-width:min(235px,calc(100vw - 16px));max-width:min(300px,calc(100vw - 16px));max-height:65vh;overflow:auto;border:1px solid #d6e1eb;border-radius:11px;background:#fff;box-shadow:0 15px 35px #102b4638;padding:8px;gap:3px;white-space:normal;z-index:10000;color:#29445b;box-sizing:border-box}
+body>.actions.pro-rowmenu-open button{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;grid-row:auto!important;grid-column:auto!important}
+body>.actions.pro-rowmenu-open button[hidden],body.collaborator>.actions.pro-rowmenu-open button[onclick^="editRecord("]{display:none!important}
+@media print{body>.actions.pro-rowmenu-open{display:none!important}}
 </style>
 </head>
 <body class="collaborator">
@@ -2371,8 +2407,8 @@ function render(){
   document.getElementById("studyCard").textContent=euro(uniqueStudyBudget(list));
   document.getElementById("contractCard").textContent=euro(list.reduce((s,r)=>s+Number(r.contractBudget||0),0));
   document.getElementById("balanceCard").textContent=euro(list.reduce((s,r)=>s+effectiveContractBalance(r),0));
-  const body=document.getElementById("contractsBody");body.innerHTML="";const rowsFragment=document.createDocumentFragment();
-  if(!list.length){proColumns();body.innerHTML='<tr><td colspan="'+(studies?11:17)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
+  proCloseRowMenu();const body=document.getElementById("contractsBody");body.innerHTML="";const rowsFragment=document.createDocumentFragment();
+  if(!list.length){proColumns();body.innerHTML='<tr><td colspan="'+(studies?10:16)+'" style="padding:35px;text-align:center">'+(q?(searchScanJob||(!searchScanTime&&syncBase!==null)?"Δεν βρέθηκαν ακόμη εγγραφές — αναζητούνται ονόματα αρχείων.":"Δεν βρέθηκαν εγγραφές στα διαθέσιμα στοιχεία."):contractSearchMode?"Δεν βρέθηκαν εγγραφές με τα στοιχεία αναζήτησης.":activeContractsOnly?"Δεν βρέθηκαν ενεργές συμβάσεις με τα επιλεγμένα φίλτρα.":"Δεν υπάρχουν εγγραφές για το επιλεγμένο έτος.")+'</td></tr>';return}
   for(const r of list){
     const st=statusFor(r),expiry=effectiveExpiry(r),days=expiry?daysUntil(expiry):"",bal=effectiveContractBalance(r);
     const tr=document.createElement("tr");
