@@ -222,6 +222,11 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
  }
 }
 </style>
+<style id="pro-enterprise-style">
+.pro-feature-dialog{width:min(960px,95vw);max-height:90vh;padding:0;overflow:auto;background:#fff;color:#17283f}.pro-feature-dialog .dialog-head{display:flex;justify-content:space-between;align-items:center;padding:17px 22px;background:#102b46;color:white;gap:12px}.pro-feature-dialog h2{margin:0;font-size:19px;color:inherit}.pro-feature-body{padding:20px;display:grid;gap:14px}.pro-feature-body p{margin:0;line-height:1.55}.pro-feature-body .pro-muted{color:#60748a;font-size:12px}.pro-feature-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pro-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.pro-kpi{padding:16px;border:1px solid #dce5ed;border-radius:10px;background:#f5f8fc}.pro-kpi strong{display:block;font-size:21px;margin-top:8px;font-variant-numeric:tabular-nums}.pro-chart{display:grid;gap:10px}.pro-chart-row{display:grid;grid-template-columns:minmax(110px,1fr) 2fr minmax(70px,auto);align-items:center;gap:12px}.pro-chart-track{height:13px;border-radius:6px;background:#e4eaf0;overflow:hidden}.pro-chart-track i{height:100%;display:block;background:#175b85;border-radius:6px}.pro-alert-row{padding:12px;border:1px solid #dce5ed;border-left:4px solid #c58b1f;border-radius:7px;display:grid;gap:5px}.pro-alert-row.urgent{border-left-color:#b91c1c}.pro-alert-row button{justify-self:start}.pro-badge{display:inline-block;background:#a63232;color:white;border-radius:12px;padding:2px 6px;font-size:11px;margin-left:4px}.pro-audit-table{width:100%;border-collapse:collapse;table-layout:auto}.pro-audit-table td,.pro-audit-table th{padding:9px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #dce5ed;position:static}.pro-scroll{overflow:auto;max-height:52vh}.pro-prefs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #dce5ed}.pro-feature-dialog .pro-warning{background:#fff5da;color:#754d0c;padding:12px;border-radius:8px;line-height:1.5}.pro-dark{color-scheme:dark;--navy:#b8d7f0;--blue:#77b7e5;--ink:#e0e8f4;--muted:#a8bbce;--line:#3a4b60;--surface:#101b2a;--teal:#78c7be}.pro-dark body{background:#101b2a!important;color:#e0e8f4!important}.pro-dark :is(.topbar,.toolbar,.panel,.card,.contract-head,.pro-menu>summary,.settings-menu>summary,.pro-items,.settings-items,.pro-feature-dialog,dialog,.dialog-body,.dialog-actions,.pro-kpi,.panel-title,.table-wrap,.pro-rowtrigger){background:#1b2a3c!important;color:#e0e8f4!important;border-color:#3a4b60!important}.pro-dark :is(input,select,textarea,option){background:#142234!important;color:#e0e8f4!important;border-color:#52657b!important}.pro-dark :is(table,thead,tbody,tr,th,td){border-color:#3a4b60!important}.pro-dark tbody tr{background:#172536!important;color:#e0e8f4!important}.pro-dark tbody tr:nth-child(even){background:#203248!important}.pro-dark tbody td{color:#e0e8f4!important;background-color:transparent}.pro-dark thead th{background:#293e55!important;color:#e0e8f4!important}.pro-dark :is(.value,.label,.pro-muted,.pro-pagehead h2,.pro-pagehead p,.pro-menu-label,.pro-col-label){color:#c7daee!important}.pro-dark :is(.btn-gray,.gray){background:#40556d!important;color:#f1f5f9!important}.pro-dark .pro-feature-dialog .pro-warning{background:#473619;color:#ffe1a0}.pro-dark .pro-alert-row{border-color:#485c72}.pro-dark .pro-alert-row.urgent{border-left-color:#f87171}.pro-dark .pro-chart-track{background:#3a4b60}.pro-dark .pro-chart-track i{background:#67a8d7}.pro-dark a{color:#a5d5ff}.pro-dark #status{background:#233b52;color:#e0e8f4}.pro-dark .status-error,.pro-dark .err{color:#ffb4b4!important}.pro-dark :is(.expired,.row-expired,.zero-balance){color:#ffb4b4!important}.pro-dark :is(.soon,.row-soon){color:#ffdc91!important}
+.pro-dark .table-wrap tbody tr.contract-red{background:#502d38!important}.pro-dark .table-wrap tbody tr.contract-gold{background:#514424!important}.pro-dark .table-wrap tbody tr.contract-red td,.pro-dark .table-wrap tbody tr.contract-gold td{color:#f5e4d8!important}@media screen{html[data-pro-font=large] :is(body,table,th,td,input,select,textarea,button){font-size:15px!important}html[data-pro-font=small] :is(body,table,th,td,input,select,textarea,button){font-size:12px!important}}@media(max-width:600px){.pro-feature-body{padding:12px}.pro-chart-row{grid-template-columns:1fr 1fr}.pro-chart-row strong{grid-column:2}.pro-kpi strong{font-size:18px}}
+</style>
+
 </head>
 <body class="initial-loading collaborator">
 <div id="initialScreen" role="status" aria-label="Άνοιγμα παραλαβών"></div>
@@ -231,7 +236,7 @@ dialog{border:1px solid #d2e0eb!important;border-radius:15px!important;box-shado
   <p>Υπόλοιπα ανά είδος χωρίς ΦΠΑ – συνολικό υπόλοιπο σύμβασης με ΦΠΑ</p>
 </header>
 
-<div class="toolbar"><div class="pro-navrow"><button class="gray" onclick="goBack()">← Συμβάσεις</button><span class="pro-link" aria-current="page">Παραλαβές</span><span class="pro-end"></span><details class="pro-menu"><summary>Ρυθμίσεις</summary><div class="pro-items"><button class="blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button><button class="purple" onclick="window.open('./paralaves-view.html','_blank')">👁 ΔΗΜΟΣΙΑ ΠΡΟΒΟΛΗ</button></div></details><details class="pro-menu"><summary>Λογαριασμός Microsoft</summary><div class="pro-items"><button class="blue" onclick="signIn()">Σύνδεση Microsoft</button></div></details></div><div class="pro-filterrow">
+<div class="toolbar"><div class="pro-navrow"><button class="gray" onclick="goBack()">← Συμβάσεις</button><span class="pro-link" aria-current="page">Παραλαβές</span><span class="pro-end"></span><details class="pro-menu"><summary>Ρυθμίσεις</summary><div class="pro-items"><button type="button" class="gray" onclick="proOpenPrefs()">ΠΡΟΣΩΠΙΚΕΣ ΡΥΘΜΙΣΕΙΣ</button><button type="button" class="gray" onclick="proToggleDark()">ΣΚΟΤΕΙΝΗ / ΦΩΤΕΙΝΗ ΛΕΙΤΟΥΡΓΙΑ</button><button class="blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button><button class="purple" onclick="window.open('./paralaves-view.html','_blank')">👁 ΔΗΜΟΣΙΑ ΠΡΟΒΟΛΗ</button></div></details><details class="pro-menu"><summary>Λογαριασμός Microsoft</summary><div class="pro-items"><button class="blue" onclick="signIn()">Σύνδεση Microsoft</button></div></details></div><div class="pro-filterrow">
 
   
   
@@ -1931,6 +1936,9 @@ async function persistAppLedger(candidate,expected){
  const i=verify.contracts.findIndex(x=>x.contractId===candidate.contractId);
  if(i<0)verify.contracts.push(candidate);else verify.contracts[i]=candidate;
  verify.updatedAt=new Date().toISOString();
+ const prev=expected||{};const oldR=Array.isArray(prev.receipts)?prev.receipts:[],newR=Array.isArray(candidate.receipts)?candidate.receipts:[];
+ const action=!expected?'Δημιουργία παραλαβών':newR.length>oldR.length?'Καταχώριση παραλαβής':newR.length<oldR.length?'Διαγραφή παραλαβής':'Ενημέρωση παραλαβών / υλικών';
+ const c=contracts.find(x=>x.id===candidate.contractId)||{};verify.proAudit=proAppendAudit(verify,[proAuditEvent(action,[c.studyNo,c.title,c.contractGroup,'ID '+candidate.contractId,'Εγγραφές '+oldR.length+' → '+newR.length].filter(Boolean).join(' — '))]);
  const res=await graph('https://graph.microsoft.com/v1.0/me/drive/root:/'+encPath(APP_FOLDER+'/'+PAR_FILE)+':/content',{
   method:'PUT',headers:{'Content-Type':'application/json;charset=utf-8','If-Match':tag},body:JSON.stringify(verify,null,2)
  });
@@ -2693,5 +2701,26 @@ document.addEventListener('focusout',e=>{if(isReceiptCurrency(e.target))formatRe
 <link rel="stylesheet" href="chat.css?v=2">
 <script src="chat-config.js?v=2"></script>
 <script src="chat.js?v=2"></script>
+<dialog id="proPrefsDialog" class="pro-feature-dialog" style="width:min(490px,95vw)"><div class="dialog-head"><h2>Προσωπικές ρυθμίσεις</h2><button type="button" onclick="this.closest('dialog').close()">✕</button></div><div class="pro-feature-body"><label class="pro-prefs-row">Σκοτεινή λειτουργία <input type="checkbox" id="proTheme"></label><label class="pro-prefs-row">Μέγεθος κειμένου <select id="proFont"><option value="small">Μικρό</option><option value="normal">Κανονικό</option><option value="large">Μεγάλο</option></select></label><p class="pro-muted">Οι προτιμήσεις και οι επιλογές στηλών του μητρώου αποθηκεύονται σε αυτόν τον browser ανά λογαριασμό και χώρο εργασίας.</p><div class="pro-feature-actions"><button type="button" onclick="proCommitPrefs()">Αποθήκευση</button><button type="button" onclick="proResetPrefs()">Επαναφορά προεπιλογών</button></div></div></dialog>
+
+<script>
+// Personal display preferences, isolated by Microsoft account and workspace.
+function proPrefKey(){const a=msalInstance.getActiveAccount();return 'sym-pro-prefs-v1:'+JSON.stringify([a?.homeAccountId||'guest',workspace()?.driveId||'',workspace()?.id||'']);}
+function proReadPrefs(){try{return JSON.parse(localStorage.getItem(proPrefKey())||'{}')||{}}catch{return {}}}
+function proSavePrefs(p){try{localStorage.setItem(proPrefKey(),JSON.stringify(p));}catch(e){alert('Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων στον browser.');}}
+let proAppliedKey='';
+function proApplyPrefs(){const key=proPrefKey(),p=proReadPrefs();document.documentElement.classList.toggle('pro-dark',p.dark===true);document.documentElement.dataset.proFont=['small','normal','large'].includes(p.font)?p.font:'normal';
+ if(typeof proColumns==='function'&&key!==proAppliedKey){proColumnState={studies:new Set((Array.isArray(p.columns?.studies)?p.columns.studies:[]).filter(n=>Number.isInteger(n)&&n>1&&n<30)),contracts:new Set((Array.isArray(p.columns?.contracts)?p.columns.contracts:[]).filter(n=>Number.isInteger(n)&&n>1&&n<30))};proColumnView=null;proColumns();}proAppliedKey=key;}
+function proSaveColumns(){const p=proReadPrefs();p.columns={studies:[...proColumnState.studies],contracts:[...proColumnState.contracts]};proSavePrefs(p);}
+function proOpenPrefs(){const p=proReadPrefs();document.getElementById('proTheme').checked=p.dark===true;document.getElementById('proFont').value=p.font||'normal';document.getElementById('proPrefsDialog').showModal();}
+function proCommitPrefs(){const p=proReadPrefs();p.dark=document.getElementById('proTheme').checked;p.font=document.getElementById('proFont').value;proSavePrefs(p);proApplyPrefs();document.getElementById('proPrefsDialog').close();}
+function proResetPrefs(){proSavePrefs({});proAppliedKey='';proApplyPrefs();document.getElementById('proPrefsDialog').close();}
+function proToggleDark(){const p=proReadPrefs();p.dark=!p.dark;proSavePrefs(p);proApplyPrefs();}
+function proAuditEvent(action,detail){const a=msalInstance.getActiveAccount();return {id:crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2),at:new Date().toISOString(),actor:a?.username||a?.name||'Μη διαθέσιμος χρήστης',action,detail:String(detail||'').slice(0,500)};}
+function proAppendAudit(data,events){return [...(Array.isArray(data?.proAudit)?data.proAudit:[]),...events].slice(-300);}
+window.addEventListener('storage',e=>{if(e.key===proPrefKey()) {proAppliedKey='';proApplyPrefs();}});
+window.addEventListener('DOMContentLoaded',()=>{proApplyPrefs();setInterval(()=>{if(proAppliedKey!==proPrefKey())proApplyPrefs();},1500);});
+
+</script>
 </body>
 </html>
