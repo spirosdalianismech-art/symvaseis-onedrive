@@ -816,6 +816,15 @@ html.pro-dark #cc-panel a{color:#a5d5ff!important}
  body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(17) {width:var(--contract-col-17,auto)!important;}
 }
 </style>
+<style id="contract-column-center">
+/* Center only the contract register headers and cells, not other views. */
+@media screen {
+ body:not(.studies-view) #contractsTable > :is(thead,tbody) > tr > :is(th,td) {
+   text-align:center!important;
+   vertical-align:middle!important;
+ }
+}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -2356,7 +2365,7 @@ function render(){
         ${canEditIndex()&&!r.parentStudyId&&!records.some(x=>x.parentStudyId===r.id)?'<button class="btn-gray" data-link-contract>ΣΥΝΔΕΣΗ ΜΕ ΜΕΛΕΤΗ</button>':''}
       </div></td>
       <td class="contract-number-cell">${contractNumberCell(r)}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
-      <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.contractor||""))}</td><td class="contract-group-cell">${esc(toUpperText(r.contractGroup||"—"))}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
+      <td class="num">${euro(r.studyBudget)}</td><td>${toUpperText(r.contractor||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td><td class="contract-group-cell">${esc(toUpperText(r.contractGroup||"—"))}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
       <td class="num">${hasAmount||optionAmount(r)>0?euro(optionAmount(r)):"—"}</td><td class="num"><strong>${hasAmount?euro(bal):"—"}</strong></td><td title="${r.extensionExpiry ? "ΠΑΡΑΤΑΣΗ ΑΠΟ " + (r.expiry ? formatDateGR(r.expiry) : "—") : "ΑΡΧΙΚΗ ΛΗΞΗ"}">${expiry ? esc(formatDateGR(expiry)) + (r.extensionExpiry ? "<div style=\"font-size:10px;color:#64748b\">ΠΑΡΑΤΑΣΗ</div>" : "") : ""}</td><td class="center">${days===null?"":days}</td>
       <td><span class="badge ${st.cls}">${st.text}</span></td>
        <td>${esc(toUpperText(r.studyAuthor||""))}</td>
