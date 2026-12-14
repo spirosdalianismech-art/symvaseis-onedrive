@@ -2838,5 +2838,10 @@ setInterval(()=>{if(!document.hidden)refreshBudget(false);},30000);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.pro-menu[open],details.settings-menu[open]').forEach(d=>d.open=false);});
 })();
 </script>
+
+<!-- Εσωτερική επικοινωνία: ανεξάρτητο πρόσθετο -->
+<link rel="stylesheet" href="chat.css?v=2">
+<script src="chat-config.js?v=2"></script>
+<script src="chat.js?v=2"></script>
 </body>
 </html>
