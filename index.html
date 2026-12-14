@@ -790,6 +790,8 @@ function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()}
       <button type="button" class="btn-gray" onclick="loadOneDriveQuota()" id="quotaRefreshBtn">↻ Ανανέωση χώρου</button>
     </div>
     <div class="storage-details" id="onedriveStorageInfo" aria-live="polite">Συνδέσου με Microsoft για να εμφανιστεί ο διαθέσιμος χώρος.</div>
+    <div class="storage-details" id="appStorageInfo" aria-live="polite" style="margin-top:5px">Χώρος εφαρμογής (SymvaseisApp): —</div>
+    <div id="storageUpdatedAt" style="font-size:12px;color:#64748b;margin:5px 0" aria-live="polite"></div>
     <div class="storage-meter" role="progressbar" aria-label="Χρησιμοποιημένος χώρος" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="onedriveStorageMeter"><div id="onedriveUsedBar"></div></div>
   </section>
   <div class="panel">
@@ -1150,49 +1152,79 @@ async function getToken(){const a=await getAccount();if(!a)throw new Error("Πρ
 async function graph(url,opt={}){if(!workspaceAdmin&&!/^(GET|HEAD)$/i.test(opt.method||"GET")){
  const dataURL=GROOT+'/me/drive/root:/'+encPath(APP_FOLDER+'/'+DATA_FILE)+':/content';
  if(!indexEditor||String(opt.method).toUpperCase()!=='PUT'||!(url===dataURL||url.startsWith(dataURL+'?')))throw Error("Δεν επιτρέπεται η τροποποίηση αυτού του αρχείου.");
- }url=routeWorkspace(url);const tok=await getToken();opt.headers=opt.headers||{};opt.headers.Authorization="Bearer "+tok;return fetch(url,{cache:"no-store",...opt})}
+ }url=routeWorkspace(url);const tok=await getToken();opt.headers=opt.headers||{};opt.headers.Authorization="Bearer "+tok;const response=await fetch(url,{cache:"no-store",...opt});if(response.ok&&!/^(GET|HEAD)$/i.test(opt.method||"GET"))notifyStorageMutation();return response}
 async function signIn(){try{const r=await msalInstance.loginPopup(loginRequest);msalInstance.setActiveAccount(r.account);setStatus("Επιτυχής σύνδεση Microsoft.","ok");await loadData();await Promise.all([refreshFromParalaves(false),workspaceAdmin?loadOneDriveQuota():Promise.resolve()])}catch(e){setStatus("Σφάλμα σύνδεσης:\n"+e.message,"error")}}
 // Διαβάζουμε την πραγματική χωρητικότητα του συνδεδεμένου OneDrive μέσω Microsoft Graph.
 // Τα bytes δεν αποθηκεύονται ούτε δημοσιεύονται στο public-data.json.
+// Storage counters: metadata only; no document content is fetched.
+const STORAGE_CHANGE_KEY="symvaseis-storage-change-v1";
+let storageRefreshTimer=null,storageRetryTimer=null,storageJob=null,storagePending=false,storageLastRead=0;
 function formatStorageBytes(bytes){
-  if(!Number.isFinite(bytes) || bytes<0)return "—";
+  if(!Number.isFinite(bytes)||bytes<0)return "—";
   const units=["B","KB","MB","GB","TB","PB"];
   let n=bytes,i=0;
   while(n>=1024 && i<units.length-1){n/=1024;i++}
-  return new Intl.NumberFormat("el-GR",{maximumFractionDigits:i===0?0:2}).format(n)+" "+units[i];
+  const formatted=new Intl.NumberFormat("el-GR",{maximumFractionDigits:i===0?0:3}).format(n)+" "+units[i];
+  return i>=2?formatted+" ("+new Intl.NumberFormat("el-GR").format(bytes)+" B)":formatted;
 }
-async function loadOneDriveQuota(){
-  const info=document.getElementById("onedriveStorageInfo");
-  const bar=document.getElementById("onedriveUsedBar");
-  const meter=document.getElementById("onedriveStorageMeter");
-  const btn=document.getElementById("quotaRefreshBtn");
-  if(!info||!bar||!meter)return;
+function scheduleStorageRefresh(){
+  if(!workspaceAdmin)return;
+  clearTimeout(storageRefreshTimer);clearTimeout(storageRetryTimer);
+  storageRefreshTimer=setTimeout(()=>loadOneDriveQuota(true),900);
+  // Graph quota/folder metadata can lag after a successful write.
+  storageRetryTimer=setTimeout(()=>loadOneDriveQuota(true),20000);
+}
+function notifyStorageMutation(){
+  try{localStorage.setItem(STORAGE_CHANGE_KEY,String(Date.now())+":"+Math.random());}catch{}
+  scheduleStorageRefresh();
+}
+window.addEventListener("storage",event=>{if(event.key===STORAGE_CHANGE_KEY)scheduleStorageRefresh()});
+setInterval(()=>{if(workspaceAdmin&&!document.hidden)loadOneDriveQuota(true)},300000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&workspaceAdmin&&Date.now()-storageLastRead>=300000)loadOneDriveQuota(true)});
+async function loadOneDriveQuota(background=false){
+  if(!workspaceAdmin)return;
+  if(storageJob){storagePending=true;return storageJob;}
+  const info=document.getElementById("onedriveStorageInfo"),bar=document.getElementById("onedriveUsedBar"),meter=document.getElementById("onedriveStorageMeter"),btn=document.getElementById("quotaRefreshBtn"),app=document.getElementById("appStorageInfo"),stamp=document.getElementById("storageUpdatedAt");
+  if(!info||!bar||!meter||!btn||!app||!stamp)return;
+  const requestWorkspace=JSON.stringify(workspace());
   btn.disabled=true;
-  info.textContent="Ανάκτηση διαθέσιμου χώρου από το OneDrive...";
-  try{
-    if(!(await getAccount()))throw new Error("Πρέπει πρώτα να συνδεθείτε με Microsoft.");
-    const response=await graph("https://graph.microsoft.com/v1.0/me/drive?$select=quota");
-    if(!response.ok)throw new Error("Η Microsoft δεν επέστρεψε τα στοιχεία (HTTP "+response.status+").");
-    const data=await response.json();
-    const q=data?.quota||{};
-    const total=Number(q.total),used=Number(q.used),remaining=Number(q.remaining);
-    if(!Number.isFinite(total)||total<=0||!Number.isFinite(used)||used<0){
-      throw new Error("Δεν είναι διαθέσιμα στοιχεία χωρητικότητας για αυτόν τον λογαριασμό.");
-    }
-    const free=Number.isFinite(remaining)&&remaining>=0?remaining:Math.max(0,total-used);
-    const pct=Math.max(0,Math.min(100,100*used/total));
-    info.textContent="Συνολικός: "+formatStorageBytes(total)+"  |  Χρησιμοποιημένος: "+formatStorageBytes(used)+"  |  Διαθέσιμος: "+formatStorageBytes(free)+" ("+new Intl.NumberFormat("el-GR",{maximumFractionDigits:1}).format(pct)+"% χρήση)";
-    bar.style.width=pct+"%";
-    bar.style.background=pct>=90?"#b91c1c":pct>=75?"#d97706":"#367ee2";
-    meter.setAttribute("aria-valuenow",String(Math.round(pct)));
-  }catch(error){
-    info.textContent="Δεν ήταν δυνατή η εμφάνιση του χώρου: "+error.message;
-    bar.style.width="0%";
-    meter.setAttribute("aria-valuenow","0");
-  }finally{btn.disabled=false}
+  if(!background)stamp.textContent="Ανανέωση στοιχείων OneDrive…";
+  storageJob=(async()=>{
+    try{
+      const account=await getAccount();if(!account)throw Error("Πρέπει πρώτα να συνδεθείτε με Microsoft.");
+      const active=()=>workspaceAdmin&&JSON.stringify(workspace())===requestWorkspace&&msalInstance.getActiveAccount()?.homeAccountId===account.homeAccountId;
+      const read=async url=>{const r=await graph(url);if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
+      const [quotaResult,folderResult]=await Promise.allSettled([
+        read(GROOT+"/me/drive?$select=quota"),
+        read((workspace()?workspaceURL(workspace()):GROOT+"/me/drive/root:/"+encodeURIComponent(APP_FOLDER))+"?$select=id,name,size,folder")
+      ]);
+      if(!active())return;
+      let quotaOK=false,folderOK=false;
+      if(quotaResult.status==="fulfilled"){
+        const q=quotaResult.value?.quota||{};
+        const total=q.total,used=q.used,remaining=q.remaining;
+        if(Number.isFinite(total)&&total>0&&Number.isFinite(used)&&used>=0){
+          const free=Number.isFinite(remaining)&&remaining>=0?remaining:Math.max(0,total-used);
+          const pct=Math.max(0,Math.min(100,100*used/total));
+          info.textContent="Συνολικός: "+formatStorageBytes(total)+"  |  Χρησιμοποιημένος: "+formatStorageBytes(used)+"  |  Διαθέσιμος: "+formatStorageBytes(free)+" ("+new Intl.NumberFormat("el-GR",{maximumFractionDigits:2}).format(pct)+"% χρήση)";
+          if(Number.isFinite(q.deleted)&&q.deleted>0)info.textContent+="  |  Κάδος: "+formatStorageBytes(q.deleted);
+          bar.style.width=pct+"%";bar.style.background=pct>=90?"#b91c1c":pct>=75?"#d97706":"#367ee2";meter.setAttribute("aria-valuenow",String(Math.round(pct)));quotaOK=true;
+        }
+      }
+      if(!quotaOK){info.textContent="Η συνολική χωρητικότητα OneDrive δεν είναι διαθέσιμη αυτή τη στιγμή.";bar.style.width="0%";meter.setAttribute("aria-valuenow","0");}
+      if(folderResult.status==="fulfilled"){
+        const folder=folderResult.value;
+        if(folder.folder&&Number.isFinite(folder.size)&&folder.size>=0){app.textContent="Χώρος εφαρμογής (φάκελος SymvaseisApp): "+formatStorageBytes(folder.size);folderOK=true;}
+      }
+      if(!folderOK)app.textContent="Χώρος εφαρμογής (SymvaseisApp): προσωρινά μη διαθέσιμος.";
+      storageLastRead=Date.now();
+      stamp.textContent=(quotaOK&&folderOK?"Τελευταία ενημέρωση: ":quotaOK||folderOK?"Μερική ενημέρωση: ":"Αποτυχία ανάκτησης: ")+new Date().toLocaleString("el-GR")+" · Αυτόματη ανανέωση ανά 5 λεπτά. Η Microsoft ενδέχεται να ενημερώνει με καθυστέρηση. Ο χώρος εφαρμογής δεν περιλαμβάνει αρχεία εκτός του φακέλου της.";
+    }catch(error){if(workspaceAdmin){stamp.textContent="Αδυναμία ενημέρωσης: "+error.message+". Πάτησε Ανανέωση χώρου.";}}
+  })();
+  try{await storageJob;}finally{storageJob=null;btn.disabled=false;if(storagePending){storagePending=false;if(workspaceAdmin)scheduleStorageRefresh();}}
 }
 
-async function signOut(){workspaceAdmin=false;indexEditor=false;editorEmail="";updateIndexRoleUI();resetSearchFiles();resetContractFilePresence();const a=await getAccount();if(a)await msalInstance.logoutPopup({account:a,postLogoutRedirectUri:REDIRECT_URI})}
+async function signOut(){clearTimeout(storageRefreshTimer);clearTimeout(storageRetryTimer);storagePending=false;storageLastRead=0;workspaceAdmin=false;indexEditor=false;editorEmail="";updateIndexRoleUI();resetSearchFiles();resetContractFilePresence();const a=await getAccount();if(a)await msalInstance.logoutPopup({account:a,postLogoutRedirectUri:REDIRECT_URI})}
 
 async function ensureRootFolder(){
  if(await verifyWorkspace())return;
@@ -1716,6 +1748,7 @@ async function docRequest(url,opt={}){
  const tok=await getToken();
  const r=await fetch(url,{...opt,cache:'no-store',headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});
  if(!r.ok){let detail='';try{detail=(await r.json()).error?.message||'';}catch{}throw Object.assign(Error('OneDrive HTTP '+r.status+' — '+detail),{status:r.status});}
+ if(!["GET","HEAD"].includes(method))notifyStorageMutation();
  return r;
 }
 async function docRoot(){
