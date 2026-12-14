@@ -925,7 +925,7 @@ function groupedReceiptHistory(items, receipts, head, body, foot, vat=24){
   }
   if(!groups.size){body.innerHTML='<tr><td colspan="9" style="padding:20px;text-align:center">Δεν υπάρχουν παραλαβές.</td></tr>';return;}
   const fmtQty=v=>Number(v).toLocaleString("el-GR",{maximumFractionDigits:3});
-  const fmtDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split("-").reverse().join("/"):(d||"ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ");
+  const fmtDate=d=>formatDateGR(d)||"ΧΩΡΙΣ ΗΜΕΡΟΜΗΝΙΑ";
   let grand=0, html="";
   const dates=[...groups.keys()].sort((a,b)=>a===b?0:!a?1:!b?-1:a.localeCompare(b));
   dates.forEach((d,i)=>{
@@ -1055,10 +1055,29 @@ async function saveReceiptDocumentCorrection(state,rows){
  finally{busy=false;if(dialog.open)refreshReceiptManagementPreview();}
 }
 
-function formatDateGR(s){
-  if(!s)return "";
-  const p=s.split("-");
-  return p.length===3 ? p[2]+"/"+p[1]+"/"+p[0] : s;
+// Greek calendar display; storage and comparisons keep ISO dates.
+function dateISO(value){
+  const s=String(value??'').trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),y,mo,d;
+  if(m){[,y,mo,d]=m;}else{m=s.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);if(!m)return '';[,d,mo,y]=m;}
+  const n=Number(y),mm=Number(mo),dd=Number(d);
+  if(n<1||mm<1||mm>12||dd<1)return '';
+  const leap=n%4===0&&(n%100!==0||n%400===0);
+  if(dd>[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][mm-1])return '';
+  return y+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+}
+function formatDateGR(value){
+  const s=String(value??'').trim(),iso=dateISO(s);
+  return iso?iso.split('-').reverse().join('/'):s;
+}
+function formatDateTimeGR(value){
+  if(value===null||value===undefined||value==='')return '';
+  const iso=typeof value==='string'?dateISO(value):'';
+  if(iso)return formatDateGR(iso);
+  const d=value instanceof Date?value:new Date(value);
+  if(!Number.isFinite(d.getTime()))return String(value);
+  const p=n=>String(n).padStart(2,'0');
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+String(d.getFullYear()).padStart(4,'0')+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
 }
 
 function renderSummaryReceiptTotals(net,vat){
@@ -2134,7 +2153,7 @@ function receiptExportRows(l,c){
   initial+=net;remaining+=x.remainingNet;baseInitial+=Number(it.initialNet||0);
  });
  for(const r of [...(l.receipts||[])].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))){
-  const it=byId.get(r.itemId);history.push([r.date||'',it?.description||'ΜΗ ΑΝΑΓΝΩΡΙΣΜΕΝΟ ΕΙΔΟΣ',itemGroup(it),it?.unit||'',r.mode==='units'?'ΠΟΣΟΤΗΤΑ':'ΧΡΗΜΑΤΙΚΗ ΑΞΙΑ',r.mode==='units'?Number(r.units||0):null,money(r.netValue||0),money(Number(r.netValue||0)*factor),receiptDocLabel(r.documentType),r.note||'']);
+  const it=byId.get(r.itemId);history.push([formatDateGR(r.date),it?.description||'ΜΗ ΑΝΑΓΝΩΡΙΣΜΕΝΟ ΕΙΔΟΣ',itemGroup(it),it?.unit||'',r.mode==='units'?'ΠΟΣΟΤΗΤΑ':'ΧΡΗΜΑΤΙΚΗ ΑΞΙΑ',r.mode==='units'?Number(r.units||0):null,money(r.netValue||0),money(Number(r.netValue||0)*factor),receiptDocLabel(r.documentType),r.note||'']);
  }
  // Legacy totals match recompute(): remaining amount is floored at zero.
  const totalRemaining=l.entryMode==='app'?remaining:Math.max(0,remaining);
@@ -2753,20 +2772,23 @@ async function resetAllContractReceipts(){
 <script>
 (function installGreekDates(){
  const nativeValue=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
- for(const id of ['bulkDate','simpleReceiptDate','appDate','editReceiptDate']){
-  const date=document.getElementById(id);if(!date)continue;
-  const wrap=document.createElement('span');wrap.style.cssText='display:flex;align-items:center;gap:6px;position:relative;margin-top:5px;width:max-content;max-width:100%';
+ const nativeDisabled=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'disabled');
+ for(const date of document.querySelectorAll('input[type="date"]')){
+  const wrap=document.createElement('span');wrap.style.cssText='display:flex;align-items:center;gap:6px;position:relative;margin-top:5px;width:100%;max-width:100%';
   date.parentNode.insertBefore(wrap,date);wrap.appendChild(date);
-  const text=document.createElement('input');text.type='text';text.placeholder='ΗΗ/ΜΜ/ΕΕΕΕ';text.inputMode='numeric';text.maxLength=10;text.autocomplete='off';text.setAttribute('aria-label','Ημερομηνία (ημέρα/μήνας/έτος)');text.style.cssText='width:145px;text-transform:none';wrap.insertBefore(text,date);
-  date.lang='el-GR';date.tabIndex=-1;date.style.cssText='position:absolute;right:0;bottom:0;width:38px;height:38px;opacity:0;pointer-events:none';
-  const button=document.createElement('button');button.type='button';button.className='gray';button.textContent='📅';button.setAttribute('aria-label','Άνοιγμα ημερολογίου');wrap.appendChild(button);
+  const text=document.createElement('input');text.type='text';text.placeholder='ΗΗ/ΜΜ/ΕΕΕΕ';text.inputMode='text';text.maxLength=10;text.autocomplete='off';text.setAttribute('aria-label',(date.closest('label')?.firstChild?.textContent?.trim()||'Ημερομηνία')+' (ΗΗ/ΜΜ/ΕΕΕΕ)');text.style.cssText='width:145px;min-width:0;max-width:100%;text-transform:none';wrap.insertBefore(text,date);
+  date.lang='el-GR';date.tabIndex=-1;date.setAttribute('aria-hidden','true');date.style.cssText='position:absolute;right:0;bottom:0;width:38px;height:38px;opacity:0;pointer-events:none';
+  const button=document.createElement('button');button.type='button';button.textContent='📅';button.setAttribute('aria-label','Άνοιγμα ημερολογίου');button.title='Άνοιγμα ημερολογίου';button.style.cssText='flex:0 0 auto;padding:6px 9px;min-width:34px';wrap.appendChild(button);
   const sync=()=>{text.value=formatDateGR(nativeValue.get.call(date));text.setCustomValidity('');};
-  Object.defineProperty(date,'value',{configurable:true,get(){return nativeValue.get.call(this)},set(v){nativeValue.set.call(this,v);sync();}});
-  const update=()=>{const m=text.value.trim().match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);let iso='';if(m){const trial=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');nativeValue.set.call(date,trial);iso=nativeValue.get.call(date);}else nativeValue.set.call(date,'');if(!iso)nativeValue.set.call(date,'');text.setCustomValidity(text.value&&!iso?'Συμπλήρωσε έγκυρη ημερομηνία ΗΗ/ΜΜ/ΕΕΕΕ':'');date.dispatchEvent(new Event('change',{bubbles:true}));};
+  const syncDisabled=()=>{text.disabled=button.disabled=nativeDisabled.get.call(date);};
+  Object.defineProperty(date,'value',{configurable:true,get(){return nativeValue.get.call(this)},set(v){nativeValue.set.call(this,dateISO(v));sync();}});
+  Object.defineProperty(date,'disabled',{configurable:true,get(){return nativeDisabled.get.call(this)},set(v){nativeDisabled.set.call(this,v);syncDisabled();}});
+  const update=()=>{const iso=dateISO(text.value);nativeValue.set.call(date,iso);text.setCustomValidity(text.value.trim()&&!iso?'Συμπλήρωσε έγκυρη ημερομηνία ΗΗ/ΜΜ/ΕΕΕΕ':'');date.dispatchEvent(new Event('change',{bubbles:true}));};
   text.addEventListener('input',update);text.addEventListener('blur',()=>{if(date.value)sync();});
   date.addEventListener('input',sync);date.addEventListener('change',()=>{if(date.value)sync();});
-  button.addEventListener('click',()=>{try{date.showPicker();}catch{date.style.cssText='position:static;width:auto;opacity:1;pointer-events:auto';date.focus();}});
-  sync();
+  date.form?.addEventListener('reset',()=>queueMicrotask(sync));
+  button.addEventListener('click',()=>{try{if(typeof date.showPicker==='function'){date.showPicker();return;}}catch{}text.focus();});
+  sync();syncDisabled();
  }
 })();
 </script>
