@@ -882,6 +882,33 @@ body>.actions.pro-rowmenu-open button{width:100%;text-align:left;white-space:nor
 body>.actions.pro-rowmenu-open button[hidden],body.collaborator>.actions.pro-rowmenu-open button[onclick^="editRecord("]{display:none!important}
 @media print{body>.actions.pro-rowmenu-open{display:none!important}}
 </style>
+<style id="study-alignment-update">
+/* Studies only: the hidden actions cell remains in the DOM, so title is column 5. */
+body.studies-view #contractsTable > :is(thead,tbody) > tr > :is(th,td) {
+  text-align:center!important; vertical-align:middle!important;
+}
+body.studies-view #contractsTable > :is(thead,tbody) > tr > :is(th,td):nth-child(5):not([colspan]) {
+  text-align:left!important;
+}
+body.studies-view #contractsTable .study-agency-cell {white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important;hyphens:none!important;line-height:1.3;}
+body.studies-view #contractsTable .study-contract-link {text-align:center!important;}
+</style>
+<style id="compact-register-header">
+@media screen {
+body > .container {padding-top:10px;}
+body > .container > .pro-pagehead {margin-bottom:6px;gap:8px;}
+body > .container > .pro-pagehead small {margin-bottom:2px;letter-spacing:.25px;}
+body > .container > .pro-pagehead h2 {font-size:22px;margin-bottom:2px;line-height:1.2;}
+body > .container > #status {padding:5px 10px;margin-bottom:4px;line-height:1.35;}
+body > .container > #indexRoleInfo {margin-bottom:4px!important;line-height:1.3;}
+body > .container > #indexRoleInfo:empty {display:none;}
+body > .container > .cards {gap:8px;margin-bottom:6px;}
+body > .container > .cards > .card {padding:8px 12px;}
+body > .container > .cards > .card .value {margin-top:3px;line-height:1.2;}
+body > .container > .panel > .pro-panelhead {padding:5px 12px;}
+body > .container > .panel > .pro-panelhead > .pro-menu > summary {padding:5px 10px;}
+}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -2428,7 +2455,7 @@ function render(){
         <button class="contract-docs-launch" data-study-docs>📁 ΑΡΧΕΙΑ</button>
         ${count?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΕΙΣ ('+count+')</button><button class="btn-green study-promote" data-add-contract>+ ΣΥΜΒΑΣΗ / ΟΜΑΔΑ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
       </div></td>
-      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td class="execution-cell">${executionMarkup(r.execution)}</td>
+      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td class="study-agency-cell">${toUpperText(r.agency||"").trim().replace(/\s+/g," ")==="ΔΗΜΟΣ ΠΑΤΡΕΩΝ"?"ΔΗΜΟΣ<br>ΠΑΤΡΕΩΝ":esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td class="execution-cell">${executionMarkup(r.execution)}</td>
       <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td class="study-stacked-words">${toUpperText(r.responsibleDirectorate||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td><td class="study-linked-contracts">${studyContractLinks(linked)}</td><td><span class="badge ${count?'active':'no-contract'}">${count?'ΣΥΜΒΑΣΕΙΣ: '+count:'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
       const edit=tr.querySelector('[data-edit-study]');edit.hidden=!canEditIndex();edit.addEventListener('click',()=>editRecord(r.id,'study'));
       tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
