@@ -777,6 +777,45 @@ html.pro-dark #cc-panel a{color:#a5d5ff!important}
 @media print{html.pro-dark{color-scheme:light}html.pro-dark body{background:white!important;color:black!important}html.pro-dark :is(header,.panel,.card,.contract-head,.table-wrap,table,tbody,tr,th,td){background:white!important;color:black!important;border-color:#aaa!important}html.pro-dark :is(.label,.value,.muted,.help){color:#222!important}#cc-root,#cc-panel{display:none!important}}
 </style>
 
+<style id="contract-priority-fit">
+/* Contracts only: first wrap study title, then secondary columns. */
+@media screen {
+ body:not(.studies-view) #contractsTable {
+   table-layout:fixed!important; width:var(--contract-fit-width,100%)!important;
+   min-width:0!important; max-width:none!important;
+ }
+ body:not(.studies-view) #contractsTable tr > :is(th,td) {
+   min-width:0!important; max-width:none!important; width:auto!important;
+   white-space:normal!important; overflow-wrap:anywhere!important;
+   word-break:normal!important; padding-inline:4px!important;
+ }
+ body:not(.studies-view) #contractsTable thead th {height:auto; padding-block:8px!important;}
+ body:not(.studies-view) #contractsTable td.num {white-space:nowrap!important;overflow-wrap:normal!important;}
+ body:not(.studies-view) #contractsTable td:nth-child(13) {white-space:nowrap!important;overflow-wrap:normal!important;}
+ body:not(.studies-view) #contractsTable .badge {white-space:normal!important;overflow-wrap:anywhere;max-width:100%;text-align:center;}
+ body:not(.studies-view) #contractsTable .pro-rowtrigger {max-width:100%;padding-inline:8px;}
+ body:not(.studies-view) #contractsTable .contract-number-cell {overflow-wrap:anywhere!important;}
+ body:not(.studies-view) #contractsTable .actions:not([popover]) {display:flex;flex-direction:column;white-space:normal;}
+ body:not(.studies-view) #contractsTable .actions:not([popover]) button {white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(1) {width:var(--contract-col-1,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(2) {width:var(--contract-col-2,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(3) {width:var(--contract-col-3,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(4) {width:var(--contract-col-4,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(5) {width:var(--contract-col-5,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(6) {width:var(--contract-col-6,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(7) {width:var(--contract-col-7,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(8) {width:var(--contract-col-8,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(9) {width:var(--contract-col-9,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(10) {width:var(--contract-col-10,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(11) {width:var(--contract-col-11,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(12) {width:var(--contract-col-12,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(13) {width:var(--contract-col-13,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(14) {width:var(--contract-col-14,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(15) {width:var(--contract-col-15,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(16) {width:var(--contract-col-16,auto)!important;}
+ body:not(.studies-view) #contractsTable > thead > tr > th:nth-child(17) {width:var(--contract-col-17,auto)!important;}
+}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -2982,6 +3021,63 @@ let proRestoring=false;
 async function proRestoreBackup(f,name,key){if(proRestoring||proBackupJob)return;const s=document.getElementById('proBackupStatus'),label=name===DATA_FILE?'ΜΗΤΡΩΟ':'ΠΑΡΑΛΑΒΕΣ';if(!confirm('Επαναφορά '+label+' από '+new Date(f.createdDateTime).toLocaleString('el-GR')+'; Θα αντικατασταθεί ολόκληρη η επιλεγμένη βάση. Κλείσε την εφαρμογή σε άλλους υπολογιστές.'))return;if(prompt('Πληκτρολόγησε ΕΠΑΝΑΦΟΡΑ για επιβεβαίωση.')!=='ΕΠΑΝΑΦΟΡΑ')return;proRestoring=true;try{proBackupCheck(key);if(syncBusy||recordFormBusy||documentsBusy||!sameSync(records,syncBase))throw Error('Υπάρχουν εκκρεμείς αλλαγές.');const b=await proGetBackup(f,key);const old=await proReadDbMeta(name);await proCreateBackup('before');const fresh=await proReadDbMeta(name);if(old.eTag!==fresh.eTag)throw Error('Η βάση άλλαξε. Η επαναφορά ακυρώθηκε.');proBackupCheck(key);const data=b.data[name];const currentAudit=await readJsonFile(name);proBackupCheck(key);data.proAudit=proAppendAudit(currentAudit,[proAuditEvent('Επαναφορά αντιγράφου',label+' · '+f.name)]);const r=await graph(proDbURL(name)+':/content',{method:'PUT',headers:{'Content-Type':'application/json','If-Match':fresh.eTag},body:JSON.stringify(data,null,2)});if(!r.ok)throw Error('Η επαναφορά δεν ολοκληρώθηκε (HTTP '+r.status+').');alert('Η επαναφορά ολοκληρώθηκε. Η εφαρμογή θα επαναφορτωθεί.');location.reload();}catch(e){s.textContent='Αποτυχία: '+e.message;}finally{proRestoring=false;}}
 window.addEventListener('DOMContentLoaded',()=>{setTimeout(proAutoBackup,12000);setInterval(()=>{proRefreshBadge();void proAutoBackup();},60000);});
 
+</script>
+<script id="contract-priority-fit-script">
+(()=>{
+  // Widths in CSS pixels. Every column stays visible unless the user hides it.
+  const preferred=[64,105,110,110,400,120,112,175,105,112,100,112,94,60,130,110,145];
+  const minimum=  [48, 72, 55, 55,110, 63, 76, 80, 52, 76, 70, 76, 76, 44, 75, 58, 65];
+  const shrinkOrder=[4,7,16,15,3,2,8,5,14,1,13,0,6,9,10,11,12];
+  function start(){
+    const table=document.getElementById('contractsTable');if(!table)return;
+    const wrap=table.parentElement, canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+    let raf=0,dirty=true,base=null,last='';
+    function measure(headers){
+      const sample=table.tBodies[0]?.rows[0]?.cells[6]||headers[6];
+      const f=sample?getComputedStyle(sample):null, scale=Math.max(1,(parseFloat(f?.fontSize)||12)/12);
+      const low=minimum.map(n=>Math.ceil(n*scale)), high=preferred.map(n=>Math.ceil(n*scale));
+      // Preserve whole currency values and dates, including larger personal font sizes.
+      if(ctx) for(const i of [6,9,10,11,12]){
+        let need=low[i];
+        for(const row of table.tBodies[0]?.rows||[]){
+          const cell=row.cells[i];if(!cell)continue;
+          const el=cell.querySelector('strong')||cell, st=getComputedStyle(el);
+          ctx.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+          const value=i===12?(cell.firstChild?.textContent||''):el.textContent;
+          need=Math.max(need,Math.ceil(ctx.measureText(value.trim()).width)+12);
+        }
+        low[i]=need;high[i]=Math.max(high[i],need);
+      }
+      return {low,high};
+    }
+    function fit(){
+      raf=0;if(document.body.classList.contains('studies-view')){dirty=true;return;}
+      const headers=Array.from(table.tHead?.rows[0]?.cells||[]);if(headers.length!==17||!wrap.clientWidth)return;
+      if(dirty||!base){base=measure(headers);dirty=false;}
+      const visible=headers.map(h=>getComputedStyle(h).display!=='none');
+      const widths=base.high.map((v,i)=>visible[i]?v:0);
+      const available=wrap.clientWidth-1;
+      let total=widths.reduce((a,b)=>a+b,0),deficit=Math.max(0,total-available);
+      for(const i of shrinkOrder){if(!visible[i]||!deficit)continue;const amount=Math.min(deficit,widths[i]-base.low[i]);widths[i]-=amount;deficit-=amount;}
+      total=widths.reduce((a,b)=>a+b,0);
+      if(total<available){const target=visible[4]?4:visible.findIndex(Boolean);if(target>=0)widths[target]+=available-total;total=available;}
+      const key=widths.join(',')+':'+total;
+      if(key===last)return;last=key;
+      for(let i=0;i<17;i++)table.style.setProperty('--contract-col-'+(i+1),widths[i]+'px');
+      table.style.setProperty('--contract-fit-width',total+'px');
+    }
+    function schedule(remeasure=false){if(remeasure)dirty=true;if(!raf)raf=requestAnimationFrame(fit);}
+    new ResizeObserver(()=>schedule()).observe(wrap);
+    const observer=new MutationObserver(()=>schedule(true));
+    observer.observe(table.tHead,{childList:true,subtree:true});observer.observe(table.tBodies[0],{childList:true,subtree:true,characterData:true});
+    observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-pro-font']});
+    // Column menu writes its visibility rules into this style element.
+    new MutationObserver(()=>schedule(true)).observe(document.head,{childList:true,subtree:true,characterData:true});
+    window.addEventListener('resize',()=>schedule());schedule(true);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
 </script>
 </body>
 </html>
