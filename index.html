@@ -996,6 +996,7 @@ body.studies-view #contractsTable tbody td.study-stacked-words {
         <option value="">ΕΠΙΛΟΓΗ ΤΡΟΠΟΥ ΑΝΑΘΕΣΗΣ</option>
         <option value="ΑΝΟΙΚΤΗ ΔΙΑΔΙΚΑΣΙΑ">ΑΝΟΙΚΤΗ ΔΙΑΔΙΚΑΣΙΑ</option>
         <option value="ΑΠΕΥΘΕΙΑΣ ΑΝΑΘΕΣΗ">ΑΠΕΥΘΕΙΑΣ ΑΝΑΘΕΣΗ</option>
+        <option value="ΕΡΓΟ">ΕΡΓΟ</option>
         <option value="ΕΡΕΥΝΑ ΑΓΟΡΑΣ">ΕΡΕΥΝΑ ΑΓΟΡΑΣ</option>
         <option value="ΔΙΕΘΝΗΣ ΔΙΑΓΩΝΙΣΜΟΣ">ΔΙΕΘΝΗΣ ΔΙΑΓΩΝΙΣΜΟΣ</option>
         <option value="ΗΣΣΟΝΟΣ ΣΗΜΑΣΙΑΣ">ΗΣΣΟΝΟΣ ΣΗΜΑΣΙΑΣ</option>
@@ -2356,7 +2357,7 @@ function render(){
         <button class="contract-docs-launch" data-study-docs>📁 ΑΡΧΕΙΑ</button>
         ${count?'<button class="btn-purple" data-view-contract>ΣΥΜΒΑΣΕΙΣ ('+count+')</button><button class="btn-green study-promote" data-add-contract>+ ΣΥΜΒΑΣΗ / ΟΜΑΔΑ</button>':'<button class="btn-green study-promote" data-promote-study>ΚΑΤΑΧΩΡΙΣΗ ΣΥΜΒΑΣΗΣ</button>'}
       </div></td>
-      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td class="study-stacked-words">${toUpperText(r.execution||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td>
+      <td>${esc(toUpperText(formattedStudyNo(r.studyNo,r.year)))}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td class="study-stacked-words">${toUpperText(canonicalExecution(r.execution)).trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td>
       <td class="num">${euro(r.studyBudget)}</td><td>${esc(toUpperText(r.studyAuthor||""))}</td><td class="study-stacked-words">${toUpperText(r.responsibleDirectorate||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td><td class="study-linked-contracts">${studyContractLinks(linked)}</td><td><span class="badge ${count?'active':'no-contract'}">${count?'ΣΥΜΒΑΣΕΙΣ: '+count:'ΧΩΡΙΣ ΣΥΜΒΑΣΗ'}</span></td>`;
       const edit=tr.querySelector('[data-edit-study]');edit.hidden=!canEditIndex();edit.addEventListener('click',()=>editRecord(r.id,'study'));
       tr.querySelector('[data-study-docs]').addEventListener('click',()=>openContractDocuments(r.id));
@@ -2376,7 +2377,7 @@ function render(){
         ${canEditIndex()?'<button class="btn-green study-promote" data-add-contract>+ ΟΜΑΔΑ</button>':''}
         ${canEditIndex()&&!r.parentStudyId&&!records.some(x=>x.parentStudyId===r.id)?'<button class="btn-gray" data-link-contract>ΣΥΝΔΕΣΗ ΜΕ ΜΕΛΕΤΗ</button>':''}
       </div></td>
-      <td class="contract-number-cell">${contractNumberCell(r)}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(r.execution||""))}</td>
+      <td class="contract-number-cell">${contractNumberCell(r)}</td><td>${esc(toUpperText(r.department||""))}</td><td>${esc(toUpperText(r.agency||""))}</td><td>${esc(toUpperText(r.title||""))}${hitsHTML}</td><td>${esc(toUpperText(canonicalExecution(r.execution)))}</td>
       <td class="num">${euro(r.studyBudget)}</td><td>${toUpperText(r.contractor||"").trim().split(/\s+/).map(word=>esc(word)).join("<br>")}</td><td class="contract-group-cell">${esc(toUpperText(r.contractGroup||"—"))}</td><td class="num">${hasAmount?euro(r.contractBudget):"—"}</td>
       <td class="num">${hasAmount||optionAmount(r)>0?euro(optionAmount(r)):"—"}</td><td class="num"><strong>${hasAmount?euro(bal):"—"}</strong></td><td title="${r.extensionExpiry ? "ΠΑΡΑΤΑΣΗ ΑΠΟ " + (r.expiry ? formatDateGR(r.expiry) : "—") : "ΑΡΧΙΚΗ ΛΗΞΗ"}">${expiry ? esc(formatDateGR(expiry)) + (r.extensionExpiry ? "<div style=\"font-size:10px;color:#64748b\">ΠΑΡΑΤΑΣΗ</div>" : "") : ""}</td><td class="center">${days===null?"":days}</td>
       <td><span class="badge ${st.cls}">${st.text}</span></td>
@@ -2412,7 +2413,7 @@ function openContractCard(contractId){
   section('Ταυτότητα και στοιχεία ανάθεσης',[
     ['Αριθμός μελέτης',formattedStudyNo(r.studyNo,r.year)],['Αριθμός σύμβασης',formattedContractNo(r)],
     ['Έτος μελέτης',r.year],['Έτος σύμβασης',contractYearOf(r)],
-    ['Τμήμα',r.department],['Φορέας',r.agency],['Τρόπος ανάθεσης',r.execution],['Ομάδα σύμβασης',r.contractGroup],
+    ['Τμήμα',r.department],['Φορέας',r.agency],['Τρόπος ανάθεσης',canonicalExecution(r.execution)],['Ομάδα σύμβασης',r.contractGroup],
     ['Ανάδοχος / Εταιρεία',r.contractor],['Συντάξας μελέτης',r.studyAuthor],['Αρμόδια Διεύθυνση',r.responsibleDirectorate]
   ]);
   section('Οικονομικά στοιχεία',[
@@ -2434,9 +2435,14 @@ const contractFormFields=['fContractYear','fContractNo','fContractGroup','fContr
 function showRecordFormError(message=''){
  const el=field('recordFormError');el.textContent=message;el.classList.toggle('hidden',!message);
 }
+function canonicalExecution(value=''){
+ const raw=String(value??'');
+ const normalized=raw.trim().toLocaleUpperCase('el-GR');
+ return /^ΑΠ\s*['’‘ʼ΄´`]?\s*ΕΥΘΕΙΑΣ\s+ΑΝΑΘΕΣΗ$/u.test(normalized)?'ΑΠΕΥΘΕΙΑΣ ΑΝΑΘΕΣΗ':raw;
+}
 function setExecutionSelection(value=''){
  const select=field('fExecution');select.querySelectorAll('option[data-legacy]').forEach(x=>x.remove());
- const v=String(value||'');if(v&&![...select.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v+' (ΠΑΛΑΙΑ ΚΑΤΑΧΩΡΙΣΗ)';o.dataset.legacy='1';select.appendChild(o);}select.value=v;
+ const v=canonicalExecution(value);if(v&&![...select.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v+' (ΠΑΛΑΙΑ ΚΑΤΑΧΩΡΙΣΗ)';o.dataset.legacy='1';select.appendChild(o);}select.value=v;
 }
 function configureRecordForm(mode,existing){
  recordFormMode=mode;const study=mode==='study';
