@@ -739,6 +739,7 @@ function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()}
     <button id="contractsTab" type="button" aria-pressed="true" onclick="switchWorkflowView('contracts')">ΣΥΜΒΑΣΕΙΣ</button>
   </div><details class="pro-menu"><summary>Προϋπολογισμός</summary><div class="pro-items"><div class="pro-menu-label">ΕΠΙΛΟΓΗ ΠΡΟΫΠΟΛΟΓΙΣΜΟΥ</div><button class="budget-nav" type="button" onclick="openBudget('direction')">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΔΙΕΥΘΥΝΣΗΣ</button><button class="budget-nav" type="button" onclick="openBudget('reciprocal')">ΠΡΟΫΠΟΛΟΓΙΣΜΟΣ ΑΝΤΑΠΟΔΟΤΙΚΩΝ</button></div></details><button id="openReceiptsBtn" class="btn-purple" onclick="openParalaves()">Παραλαβές</button><details class="settings-menu"><summary>⚙ Ρυθμίσεις</summary><div class="settings-items">
   <button class="btn-blue" onclick="configureWorkspace()">Κοινόχρηστος φάκελος</button>
+  <button class="btn-gray owner-only" type="button" onclick="openStorageDialog()">ΔΙΑΘΕΣΙΜΟΣ ΧΩΡΟΣ ΑΠΟΘΗΚΕΥΣΗΣ</button>
   <button class="btn-blue owner-only" type="button" onclick="configureIndexEditor()">ΔΙΚΑΙΩΜΑΤΑ ΥΠΕΥΘΥΝΟΥ ΜΕΛΕΤΩΝ / ΣΥΜΒΑΣΕΩΝ</button>
   <button class="btn-red owner-only" type="button" onclick="configureDeletionPin()">ΟΡΙΣΜΟΣ / ΑΛΛΑΓΗ ΚΩΔΙΚΟΥ ΔΙΑΓΡΑΦΗΣ</button>
   <button class="btn-gray owner-only" id="exportWorkspaceCodeBtn" onclick="exportWorkspaceCode()">Κωδικός σύνδεσης συνεργάτη</button>
@@ -782,12 +783,6 @@ function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()}
     <div id="contractBudgetCardWrap" class="card"><div class="label">Προϋπολογισμός συμβάσεων</div><div class="value" id="contractCard">0,00 €</div></div>
     <div id="balanceCardWrap" class="card"><div class="label">Υπόλοιπο συμβάσεων με ΦΠΑ</div><div class="value" id="balanceCard">0,00 €</div></div>
   </div>
-  <section class="onedrive-storage" aria-label="Διαθέσιμος χώρος OneDrive">
-    <div class="storage-head">
-      <strong>☁ Διαθέσιμος χώρος OneDrive: <span id="onedriveStorageInfo" aria-live="polite">—</span></strong>
-      <button type="button" class="btn-gray" onclick="loadOneDriveQuota()" id="quotaRefreshBtn" title="Ανανέωση διαθέσιμου χώρου">↻ Ανανέωση</button>
-    </div>
-  </section>
   <div class="panel">
 <div class="pro-panelhead"><span id="proTableTitle">Μητρώο συμβάσεων</span><details class="pro-menu"><summary>Στήλες</summary><div class="pro-items"><div class="pro-menu-label">ΕΜΦΑΝΙΣΗ ΣΤΗΛΩΝ</div><div id="proCols"></div></div></details></div><div class="table-wrap">
       <table id="contractsTable">
@@ -819,6 +814,15 @@ function proColumns(){proColumnState ||= {studies:new Set(),contracts:new Set()}
 
 <input id="assignmentFilesInput" type="file" multiple class="hidden" onchange="handleCategoryUpload('assignment', this)">
 <input id="invoiceFilesInput" type="file" multiple class="hidden" onchange="handleCategoryUpload('invoice', this)">
+
+<dialog id="storageDialog" aria-labelledby="storageDialogTitle" class="owner-only" style="width:min(440px,94vw)">
+  <div class="dialog-head"><h2 id="storageDialogTitle">Διαθέσιμος χώρος αποθήκευσης</h2><button type="button" class="btn-gray" aria-label="Κλείσιμο" onclick="document.getElementById('storageDialog').close()">✕</button></div>
+  <div class="dialog-body" style="text-align:center;padding:26px 18px">
+    <div style="font-size:14px;color:#475569;margin-bottom:8px">OneDrive</div>
+    <strong id="onedriveStorageInfo" aria-live="polite" style="display:block;font-size:clamp(20px,5vw,32px);overflow-wrap:anywhere">—</strong>
+  </div>
+  <div class="dialog-actions"><button type="button" class="btn-gray" onclick="loadOneDriveQuota()" id="quotaRefreshBtn">↻ Ανανέωση</button><button type="button" class="btn-blue" onclick="document.getElementById('storageDialog').close()">Κλείσιμο</button></div>
+</dialog>
 
 <dialog id="docsDialog" style="width:min(1100px,96vw);max-height:91vh">
   <div class="dialog-head"><h2 id="docsTitle">ΑΡΧΕΙΑ ΣΥΜΒΑΣΗΣ</h2><button type="button" class="btn-gray" onclick="if(!documentsBusy)document.getElementById('docsDialog').close()">✕</button></div>
@@ -1174,6 +1178,13 @@ function notifyStorageMutation(){
 window.addEventListener("storage",event=>{if(event.key===STORAGE_CHANGE_KEY)scheduleStorageRefresh()});
 setInterval(()=>{if(workspaceAdmin&&!document.hidden)loadOneDriveQuota(true)},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&workspaceAdmin&&Date.now()-storageLastRead>=300000)loadOneDriveQuota(true)});
+function openStorageDialog(){
+  if(!workspaceAdmin)return;
+  const menu=document.querySelector('details.settings-menu[open]');if(menu)menu.open=false;
+  const dialog=document.getElementById('storageDialog');
+  if(!dialog.open)dialog.showModal();
+  loadOneDriveQuota();
+}
 async function loadOneDriveQuota(background=false){
   if(!workspaceAdmin)return;
   if(storageJob){storagePending=true;return storageJob;}
