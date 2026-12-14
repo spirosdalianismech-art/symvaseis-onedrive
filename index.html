@@ -914,6 +914,13 @@ body > .container > .panel > .pro-panelhead {padding:5px 12px;}
 body > .container > .panel > .pro-panelhead > .pro-menu > summary {padding:5px 10px;}
 }
 </style>
+<style id="study-agency-compact-width">
+@media screen {
+ body.studies-view #contractsTable > :is(thead,tbody) > tr > :is(th,td):nth-child(4):not([colspan]) {
+   width:1%!important; padding-inline:4px!important;
+ }
+}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -2399,7 +2406,11 @@ let ultraRenderTimer;
 function scheduleContractRender(){linkedContractScope=null;clearTimeout(ultraRenderTimer);ultraRenderTimer=setTimeout(render,100);queueSearchFiles();}
 function contractAreaMarkup(value){
   // Display only: retain the original value for storage, filters and exports.
-  return esc(toUpperText(value||"").trim()).replace(/(ΒΡΑΧΝΑ[ΙΪ]ΚΩΝ)\s*[-‐‑‒–—−]\s*(ΠΑΡΑΛΙΑΣ)/gu,"$1-<br>$2").replace(/^(ΔΗΜΟΣ)\s+(ΠΑΤΡΕΩΝ)$/u,"$1<br>$2");
+  const text=esc(toUpperText(value||"").trim());
+  // Force the same line break in both registers, independently of column width.
+  return text.replace(/^(ΔΗΜΟΤΙΚΗ)\s+(ΕΝΟΤΗΤΑ)\s+(ΡΙΟΥ)$/u,"$1<br>$2&nbsp;$3")
+    .replace(/(ΒΡΑΧΝΑ[ΙΪ]ΚΩΝ)\s*[-‐‑‒–—−]\s*(ΠΑΡΑΛΙΑΣ)/gu,"$1-<br>$2")
+    .replace(/^(ΔΗΜΟΣ)\s+(ΠΑΤΡΕΩΝ)$/u,"$1<br>$2");
 }
 function render(){
   renderWorkflowChrome();
