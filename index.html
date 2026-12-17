@@ -921,6 +921,10 @@ body > .container > .panel > .pro-panelhead > .pro-menu > summary {padding:5px 1
  }
 }
 </style>
+<style id="document-deletion-style">
+#docsDeletePanel{border:1px solid #d5dfe8;border-radius:10px;padding:14px;margin:6px 0 16px;background:#f8fafc;color:#17283f}
+.docs-delete-head,.docs-delete-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.docs-delete-head{justify-content:space-between;color:#a93939}.docs-delete-category{display:grid;gap:5px;font-weight:700;font-size:12px;max-width:440px}.docs-delete-category select{width:100%}.docs-delete-note{font-size:12px;line-height:1.5;margin:10px 0}.docs-delete-list{border:1px solid #d5dfe8;border-radius:8px;max-height:280px;overflow:auto;background:white;margin-bottom:10px}.docs-delete-row{display:flex;align-items:center;gap:9px;padding:10px;border-bottom:1px solid #e5eaf0;overflow-wrap:anywhere;cursor:pointer}.docs-delete-row:last-child{border-bottom:0}.docs-delete-row input{flex:none;accent-color:#a93939}.docs-delete-row span{flex:1;min-width:0}.docs-delete-row small{font-size:11px;color:#64748b}.docs-delete-row.is-protected{opacity:.7;cursor:default}.docs-delete-empty{padding:14px;color:#64748b}#docsDeleteCount{font-size:12px;font-weight:650;margin-left:auto}body.collaborator #docsDeleteButton,body.collaborator #docsDeletePanel{display:none!important}html.pro-dark #docsDeletePanel,html.pro-dark .docs-delete-list{background:#1b2a3c;color:#e0e8f4;border-color:#485c72}html.pro-dark .docs-delete-head{color:#f3b3b3}html.pro-dark .docs-delete-row{border-color:#485c72}html.pro-dark .docs-delete-row small,html.pro-dark .docs-delete-empty{color:#b9cede}
+</style>
 </head>
 <body class="collaborator">
 <header>
@@ -1027,9 +1031,17 @@ body > .container > .panel > .pro-panelhead > .pro-menu > summary {padding:5px 1
         <select id="docsCategory"><option value="study">ΜΕΛΕΤΗ</option><option value="contract">ΣΥΜΒΑΣΗ</option><option value="assignment">ΔΙΑΔΙΚΑΣΙΕΣ ΑΝΑΘΕΣΗΣ</option><option value="invoice">ΤΙΜΟΛΟΓΙΑ</option><option value="minutes">ΠΡΑΚΤΙΚΑ ΠΑΡΑΛΑΒΗΣ</option><option value="receipt">ΠΑΡΑΛΑΒΕΣ / ΔΕΛΤΙΑ</option><option value="correspondence">ΑΛΛΗΛΟΓΡΑΦΙΑ</option><option value="other">ΛΟΙΠΑ</option></select>
       </label>
       <label>Επιλογή αρχείων από τον υπολογιστή (έως 250 MB ανά αρχείο) <input id="docsInput" type="file" multiple></label>
-      <button type="button" class="btn-green" id="docsUploadButton" onclick="uploadContractDocuments()">ΑΝΕΒΑΣΜΑ ΑΡΧΕΙΩΝ</button> <button type="button" class="btn-gray" onclick="refreshSharedDocuments()">ΑΝΑΝΕΩΣΗ ΑΡΧΕΙΩΝ</button>
+      <button type="button" class="btn-green" id="docsUploadButton" onclick="uploadContractDocuments()">ΑΝΕΒΑΣΜΑ ΑΡΧΕΙΩΝ</button> <button type="button" class="btn-red" id="docsDeleteButton" onclick="openDocumentDeletion()">ΔΙΑΓΡΑΦΗ ΑΡΧΕΙΩΝ</button> <button type="button" class="btn-gray" id="docsRefreshButton" onclick="refreshSharedDocuments()">ΑΝΑΝΕΩΣΗ ΑΡΧΕΙΩΝ</button>
     </div>
     <div id="docsMessage" style="padding:10px;font-size:12px;color:#475569" role="status"></div>
+    <section id="docsDeletePanel" class="hidden" aria-label="Διαγραφή αρχείων">
+      <div class="docs-delete-head"><strong>ΔΙΑΓΡΑΦΗ ΑΡΧΕΙΩΝ</strong><button type="button" class="btn-gray" id="docsDeleteClose" onclick="closeDocumentDeletion()">ΚΛΕΙΣΙΜΟ</button></div>
+      <label class="docs-delete-category">ΚΑΤΗΓΟΡΙΑ ΑΡΧΕΙΩΝ<select id="docsDeleteCategory" onchange="drawDocumentDeletion()"></select></label>
+      <p class="docs-delete-note">Επίλεξε τα αρχεία που θέλεις να διαγράψεις. Τα προστατευμένα αρχεία δεν διαγράφονται. Οι παλιοί σύνδεσμοι αφαιρούνται μόνο από την εφαρμογή.</p>
+      <div id="docsDeleteList" class="docs-delete-list"></div>
+      <div class="docs-delete-actions"><button type="button" class="btn-gray" id="docsSelectAll" onclick="selectAllDocuments(true)">ΕΠΙΛΟΓΗ ΟΛΩΝ</button><button type="button" class="btn-gray" id="docsSelectNone" onclick="selectAllDocuments(false)">ΑΠΟΕΠΙΛΟΓΗ</button><span id="docsDeleteCount" aria-live="polite"></span></div>
+      <div class="docs-delete-actions"><button type="button" class="btn-red" id="docsDeleteSelected" onclick="deleteSelectedDocuments(false)">ΔΙΑΓΡΑΦΗ ΕΠΙΛΕΓΜΕΝΩΝ</button><button type="button" class="btn-red" id="docsDeleteAll" onclick="deleteSelectedDocuments(true)">ΔΙΑΓΡΑΦΗ ΟΛΩΝ ΤΗΣ ΚΑΤΗΓΟΡΙΑΣ</button></div>
+    </section>
     <div id="docsFolders" class="docs-folders"></div>
   </div>
 </dialog>
@@ -1919,19 +1931,19 @@ function contractDocuments(record){
 function drawContractDocuments(){
  const r=records.find(x=>x.id===documentsRecordId);
  if(!r)return;
- const sharedIds=new Set(sharedDisplayed.map(f=>f.id));const copiedTokens=new Set(sharedDisplayed.map(f=>f.legacyToken).filter(Boolean));const documents=[...contractDocuments(r).filter(f=>!sharedIds.has(f.id)&&!(f.id&&copiedTokens.has(legacyDocToken(f.id)))),...sharedDisplayed];displayedDocs=documents;const host=document.getElementById('docsFolders');
+ const sharedIds=new Set(sharedDisplayed.map(f=>f.category+"|"+f.id));const copiedTokens=new Set(sharedDisplayed.filter(f=>f.legacyToken).map(f=>f.category+"|"+f.legacyToken));const documents=[...contractDocuments(r).filter(f=>!sharedIds.has(f.category+"|"+f.id)&&!(f.id&&copiedTokens.has(f.category+"|"+legacyDocToken(f.id)))),...sharedDisplayed];displayedDocs=documents;const host=document.getElementById('docsFolders');
  host.innerHTML=Object.entries(DOC_CATEGORIES).map(([key,label])=>{
   const files=documents.filter(f=>f.category===key);
   const lis=files.length?files.map(f=>{
    const url=safeDocUrl(f.webUrl||'');
-   return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">📄 ${esc(f.name||'ΑΡΧΕΙΟ')}</a>`:`<span>📄 ${esc(f.name||'ΑΡΧΕΙΟ')} (χωρίς σύνδεσμο)</span>`}${canEditIndex()?` <button type="button" class="btn-red" style="padding:3px 6px;font-size:11px" onclick="deleteDocumentAt(${documents.indexOf(f)})">Διαγραφή</button>`:""}</li>`;
+   return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">📄 ${esc(f.name||'ΑΡΧΕΙΟ')}</a>`:`<span>📄 ${esc(f.name||'ΑΡΧΕΙΟ')} (χωρίς σύνδεσμο)</span>`}</li>`;
   }).join(''):'<li style="color:#64748b">Δεν υπάρχουν αρχεία</li>';
   return `<section class="docs-folder"><h3>📂 ${label} (${files.length})</h3><ul>${lis}</ul></section>`;
  }).join('');
 }
 async function openContractDocuments(recordId){
  const r=records.find(x=>x.id===recordId);if(!r)return;
- documentsRecordId=recordId;sharedDisplayed=[];displayedDocs=[];
+ documentsRecordId=recordId;sharedDisplayed=[];displayedDocs=[];closeDocumentDeletion();
  document.getElementById('docsTitle').textContent='ΑΡΧΕΙΑ — '+(r.studyNo||'')+' — '+(r.contractGroup?r.contractGroup+' — ':'')+(r.contractor||r.title||'');
  document.getElementById('docsMessage').textContent=!canEditIndex()?'ΜΟΝΟ ΠΡΟΒΟΛΗ / ΛΗΨΗ — Άνοιξε τα αρχεία στο OneDrive.':workspace()?'Κοινόχρηστος χώρος ενεργός — νέα αρχεία στο SharedDocuments.':'Δεν έχει συνδεθεί κοινόχρηστος χώρος. Πάτησε «Κοινόχρηστος φάκελος» στην κεντρική σελίδα πριν ανεβάσεις αρχεία.';
  document.getElementById('docsInput').value='';
@@ -2060,7 +2072,7 @@ async function refreshSharedDocuments(){
  }catch(e){if(current())msg.textContent='ΣΦΑΛΜΑ ΑΝΑΓΝΩΣΗΣ: '+e.message;return false;}
 }
 async function uploadContractDocuments(){
- if(documentsBusy)return;
+ if(documentsBusy||documentDeletionOpen())return;
  if(!workspaceAdmin)await refreshIndexEditorRole();
  if(!canEditIndex()){alert('Δεν έχεις δικαίωμα μεταφόρτωσης. Μόνο προβολή / λήψη.');return;}
  if(!workspaceAdmin&&!workspace()){alert("Συνδέσου στον κοινόχρηστο φάκελο.");return;}
@@ -2079,21 +2091,108 @@ async function uploadContractDocuments(){
  }catch(e){msg.textContent='ΣΦΑΛΜΑ: '+e.message+' (Αποθηκεύτηκαν '+done+' από '+files.length+').'+(e.status===403?' Ζήτησε από τον διαχειριστή δικαίωμα επεξεργασίας μόνο στον φάκελο SharedDocuments.':'');alert(msg.textContent);}
  finally{documentsBusy=false;document.getElementById('docsUploadButton').disabled=false;}
 }
-async function deleteDocumentAt(i){
- if(!workspaceAdmin)await refreshIndexEditorRole();
- if(!canEditIndex()||documentsBusy)return;const r=records.find(x=>x.id===documentsRecordId),f=displayedDocs[i];if(!r||!f)return;
- const msg=document.getElementById('docsMessage');
- if(!confirm('Διαγραφή εγγράφου «'+f.name+'»; Οι παραλαβές και η σύμβαση ως εγγραφή δεν αλλάζουν. '+(f.shared?'Το αρχείο θα διαγραφεί από το OneDrive.':'Ο παλιός σύνδεσμος θα αφαιρεθεί από την εφαρμογή, χωρίς διαγραφή του αρχείου στο OneDrive.')))return;
- documentsBusy=true;
+// Category-scoped document management. Do not delete folders or records.
+let deletionFiles=[];
+function documentDeletionOpen(){return !document.getElementById('docsDeletePanel').classList.contains('hidden');}
+function setDocumentDeletionControls(){
+ const active=documentDeletionOpen(), busy=documentsBusy;
+ for(const id of ['docsUploadButton','docsRefreshButton','docsDeleteButton'])document.getElementById(id).disabled=busy||active;
+ for(const id of ['docsDeleteCategory','docsDeleteClose'])document.getElementById(id).disabled=busy;
+ updateDocumentDeletionCount();
+}
+function closeDocumentDeletion(){
+ if(documentsBusy)return;
+ document.getElementById('docsDeletePanel').classList.add('hidden');deletionFiles=[];document.getElementById('docsDeleteList').replaceChildren();setDocumentDeletionControls();
+}
+function deletionFileKey(f){return JSON.stringify([f.category,!!f.shared,f.driveId||'',f.id||'',f.webUrl||'']);}
+function matchesDeletionFile(x,f){return !!((f.id&&x.id===f.id)||(!f.id&&f.webUrl&&x.webUrl===f.webUrl)||(f.shared&&f.legacyToken&&x.id&&legacyDocToken(x.id)===f.legacyToken));}
+function documentDeletionProtection(r,f){
+ // Keep data sources and files referenced by another record/category intact.
+ const matchesId=id=>!!(id&&(id===f.id||(f.shared&&f.legacyToken&&legacyDocToken(id)===f.legacyToken)));
+ if(records.some(x=>matchesId(x.studyFileId)||matchesId(x.excelFileId)||matchesId(x.excelRef?.id)||Object.values(x.excelRefs||{}).some(v=>matchesId(v?.id))))return 'ΠΗΓΗ ΔΕΔΟΜΕΝΩΝ';
+ if(f.shared&&/\.(xlsx?|xlsm|xlsb|csv|json)$/i.test(f.name||''))return 'ΠΡΟΣΤΑΤΕΥΜΕΝΟ ΑΡΧΕΙΟ ΔΕΔΟΜΕΝΩΝ';
+ if(f.shared&&records.some(x=>contractDocuments(x).some(d=>d.id===f.id&&(x.id!==r.id||d.category!==f.category))))return 'ΧΡΗΣΙΜΟΠΟΙΕΙΤΑΙ ΑΛΛΟΥ';
+ if(!f.shared&&!contractDocuments(r).some(x=>x.category===f.category&&matchesDeletionFile(x,f)))return 'Ο ΣΥΝΔΕΣΜΟΣ ΔΕΝ ΒΡΕΘΗΚΕ';
+ return '';
+}
+async function openDocumentDeletion(){
+ if(documentsBusy||documentDeletionOpen())return;
+ const id=documentsRecordId;if(!id)return;documentsBusy=true;setDocumentDeletionControls();
  try{
- if(f.id&&(r.studyFileId===f.id||records.some(x=>x.excelFileId===f.id||x.excelRef?.id===f.id)))throw Error('Το αρχείο χρησιμοποιείται ως πηγή δεδομένων. Δεν επιτρέπεται διαγραφή.');
- if(f.shared){const base=await docRecordRoot(r);const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[f.category]));const files=await docChildren(folder);if(!files.some(x=>x.file&&x.id===f.id))throw Error('Το αρχείο δεν βρίσκεται πλέον στον φάκελο της σύμβασης.');await docRequest(driveItemURL(f.driveId,f.id),{method:'DELETE'});void proLogDocument("Διαγραφή εγγράφου",r,f.name);
- const linked=r.contractFileId===f.id||['assignmentFiles','invoiceFiles','documentFiles'].some(k=>Array.isArray(r[k])&&r[k].some(x=>x.id===f.id));
- if(linked){if(r.contractFileId===f.id){delete r.contractFileId;delete r.contractFileName;delete r.contractFileUrl;}for(const k of ['assignmentFiles','invoiceFiles','documentFiles'])if(Array.isArray(r[k]))r[k]=r[k].filter(x=>x.id!==f.id);await saveData();render();}}
-
- else{const match=x=>f.id?x.id===f.id:x.webUrl===f.webUrl;const old=JSON.parse(JSON.stringify(r));if(f.category==='contract'&&r.contractFileUrl===f.webUrl){delete r.contractFileUrl;delete r.contractFileId;delete r.contractFileName;}for(const key of ['assignmentFiles','invoiceFiles','documentFiles'])if(Array.isArray(r[key]))r[key]=r[key].filter(x=>!match(x));try{await saveData();}catch(e){Object.keys(r).forEach(k=>delete r[k]);Object.assign(r,old);throw e;}render();}
- await refreshSharedDocuments();msg.textContent='Το έγγραφο αφαιρέθηκε.';
- }catch(e){msg.textContent='ΣΦΑΛΜΑ ΔΙΑΓΡΑΦΗΣ: '+e.message;alert(msg.textContent);}finally{documentsBusy=false;}
+  if(!workspaceAdmin)await refreshIndexEditorRole();
+  if(!canEditIndex()||documentsRecordId!==id)throw Error('Δεν έχεις δικαίωμα διαγραφής.');
+  if(!await refreshSharedDocuments())throw Error('Δεν ολοκληρώθηκε η ανάγνωση των αρχείων. Δεν επιτρέπεται διαγραφή από ελλιπή λίστα.');
+  const select=document.getElementById('docsDeleteCategory');select.replaceChildren();
+  for(const [key,name] of Object.entries(DOC_CATEGORIES)){const o=document.createElement('option');o.value=key;o.textContent=name;select.append(o);}
+  select.value=document.getElementById('docsCategory').value;document.getElementById('docsDeletePanel').classList.remove('hidden');drawDocumentDeletion();
+ }catch(e){document.getElementById('docsMessage').textContent='ΣΦΑΛΜΑ: '+e.message;alert(e.message);}
+ finally{documentsBusy=false;setDocumentDeletionControls();}
+}
+function drawDocumentDeletion(){
+ const r=records.find(x=>x.id===documentsRecordId),category=document.getElementById('docsDeleteCategory').value,host=document.getElementById('docsDeleteList');host.replaceChildren();deletionFiles=[];
+ if(!r||!canEditIndex()||!Object.hasOwn(DOC_CATEGORIES,category)){updateDocumentDeletionCount();return;}
+ const seen=new Set();for(const f of displayedDocs.filter(f=>f.category===category)){
+  const key=deletionFileKey(f);if(seen.has(key))continue;seen.add(key);const protection=documentDeletionProtection(r,f);deletionFiles.push({file:f,key,protection});
+  const label=document.createElement('label');label.className='docs-delete-row'+(protection?' is-protected':'');const input=document.createElement('input');input.type='checkbox';input.value=String(deletionFiles.length-1);input.disabled=!!protection||documentsBusy;input.addEventListener('change',updateDocumentDeletionCount);
+  const name=document.createElement('span');name.textContent=f.name||'ΑΡΧΕΙΟ';const info=document.createElement('small');info.textContent=protection|| (f.shared?'ONEDRIVE':'ΠΑΛΙΟΣ ΣΥΝΔΕΣΜΟΣ');label.append(input,name,info);host.append(label);
+ }
+ if(!deletionFiles.length){const empty=document.createElement('div');empty.className='docs-delete-empty';empty.textContent='ΔΕΝ ΥΠΑΡΧΟΥΝ ΑΡΧΕΙΑ ΣΤΗΝ ΚΑΤΗΓΟΡΙΑ.';host.append(empty);}
+ updateDocumentDeletionCount();
+}
+function updateDocumentDeletionCount(){
+ const all=[...document.querySelectorAll('#docsDeleteList input[type=checkbox]')];all.forEach(el=>{el.disabled=documentsBusy||!!deletionFiles[Number(el.value)]?.protection;});
+ const eligible=all.filter(el=>!el.disabled), selected=eligible.filter(el=>el.checked).length;
+ document.getElementById('docsDeleteCount').textContent=selected+' ΕΠΙΛΕΓΜΕΝΑ / '+deletionFiles.length+' ΑΡΧΕΙΑ';
+ document.getElementById('docsSelectAll').disabled=!eligible.length;document.getElementById('docsSelectNone').disabled=!selected;
+ document.getElementById('docsDeleteSelected').disabled=!selected;document.getElementById('docsDeleteAll').disabled=!eligible.length;
+}
+function selectAllDocuments(checked){if(documentsBusy)return;document.querySelectorAll('#docsDeleteList input[type=checkbox]:not(:disabled)').forEach(el=>{el.checked=checked;});updateDocumentDeletionCount();}
+function removeDocumentLinks(r,f){
+ let changed=false;
+ if(f.category==='contract'&&matchesDeletionFile({id:r.contractFileId,webUrl:r.contractFileUrl},f)){
+  for(const k of ['contractFileId','contractFileName','contractFileUrl'])delete r[k];changed=true;
+ }
+ for(const [key,category] of [['assignmentFiles','assignment'],['invoiceFiles','invoice'],['documentFiles',null]]){
+  if(!Array.isArray(r[key]))continue;const next=r[key].filter(x=>((category||x.category||'other')!==f.category)||!matchesDeletionFile(x,f));if(next.length!==r[key].length){r[key]=next;changed=true;}
+ }
+ return changed;
+}
+async function deleteCategoryDocument(recordId,f){
+ const r=records.find(x=>x.id===recordId);if(!r||documentsRecordId!==recordId||!canEditIndex())throw Error('Η εγγραφή ή το δικαίωμα διαγραφής δεν είναι πλέον διαθέσιμα.');
+ const protectedReason=documentDeletionProtection(r,f);if(protectedReason)throw Error(protectedReason);
+ if(f.shared){
+  const base=await docRecordRoot(r);if(!base)throw Error('Ο φάκελος της εγγραφής δεν υπάρχει.');const folder=await docChild(base,sharedCategoryFolder(DOC_CATEGORIES[f.category]));if(!folder)throw Error('Ο φάκελος της κατηγορίας δεν υπάρχει.');
+  const item=(await docChildren(folder)).find(x=>x.file&&x.id===f.id&&x.parentReference?.driveId===f.driveId);if(!item)throw Error('Το αρχείο δεν βρίσκεται πλέον στην επιλεγμένη κατηγορία.');
+  if(!item.eTag)throw Error('Δεν επιβεβαιώθηκε η έκδοση του αρχείου.');
+  await docRequest(driveItemURL(f.driveId,f.id),{method:'DELETE',headers:{'If-Match':item.eTag}});
+  void proLogDocument('Διαγραφή εγγράφου',r,f.name);
+ }
+ if(removeDocumentLinks(r,f)){
+  try{await saveData();}catch(e){throw Error((f.shared?'Το αρχείο διαγράφηκε από OneDrive, αλλά δεν αποθηκεύτηκε η αφαίρεση του συνδέσμου: ':'Δεν αποθηκεύτηκε η αφαίρεση του συνδέσμου: ')+e.message);}
+ }
+}
+async function deleteSelectedDocuments(all){
+ if(documentsBusy||!documentDeletionOpen()||!canEditIndex())return;
+ const recordId=documentsRecordId,category=document.getElementById('docsDeleteCategory').value,r=records.find(x=>x.id===recordId);if(!r||!Object.hasOwn(DOC_CATEGORIES,category))return;
+ const chosen=all?deletionFiles.filter(x=>!x.protection):[...document.querySelectorAll('#docsDeleteList input:checked:not(:disabled)')].map(el=>deletionFiles[Number(el.value)]).filter(x=>x&&!x.protection);
+ if(!chosen.length||chosen.some(x=>x.file.category!==category))return;
+ const protectedCount=deletionFiles.filter(x=>x.protection).length;
+ const prompt='ΔΙΑΓΡΑΦΗ '+chosen.length+' ΑΡΧΕΙΩΝ\n'+(r.studyNo||'')+' — '+(r.title||'')+'\nΚΑΤΗΓΟΡΙΑ: '+DOC_CATEGORIES[category]+'\n\n'+chosen.map(x=>'• '+x.file.name).join('\n')+'\n\nΤα κοινόχρηστα αρχεία θα διαγραφούν από το OneDrive. Οι παλιοί σύνδεσμοι θα αφαιρεθούν μόνο από την εφαρμογή. '+(protectedCount?'Προστατευμένα αρχεία που δεν διαγράφονται: '+protectedCount+'. ':'')+'Η εγγραφή και οι παραλαβές δεν διαγράφονται.\n\nΕπιβεβαιώνεις;';
+ if(!confirm(prompt))return;
+ documentsBusy=true;setDocumentDeletionControls();const msg=document.getElementById('docsMessage');let done=0;const failures=[];
+ try{
+  if(!workspaceAdmin)await refreshIndexEditorRole();if(!canEditIndex())throw Error('Δεν έχεις πλέον δικαίωμα διαγραφής.');
+  // Re-read and compare selection after confirmation; never include newly arrived files.
+  if(!await refreshSharedDocuments())throw Error('Η ανανέωση των αρχείων απέτυχε. Δεν έγινε διαγραφή.');
+  const live=new Map(displayedDocs.map(f=>[deletionFileKey(f),f]));
+  for(const x of chosen){const f=live.get(x.key);if(!f){failures.push(x.file.name+': ΔΕΝ ΒΡΕΘΗΚΕ ΣΤΗΝ ΑΝΑΝΕΩΜΕΝΗ ΛΙΣΤΑ');continue;}
+   msg.textContent='ΔΙΑΓΡΑΦΗ '+(done+failures.length+1)+'/'+chosen.length+' — '+f.name;
+   try{await deleteCategoryDocument(recordId,f);done++;}catch(e){failures.push(f.name+': '+e.message);}
+  }
+  const refreshed=await refreshSharedDocuments();if(!refreshed){failures.push('Η τελική ανανέωση απέτυχε. Άνοιξε ξανά τα αρχεία πριν από νέα διαγραφή.');document.getElementById('docsDeletePanel').classList.add('hidden');deletionFiles=[];document.getElementById('docsDeleteList').replaceChildren();}else drawDocumentDeletion();
+  resetSearchFiles();render();const result='ΟΛΟΚΛΗΡΩΘΗΚΑΝ '+done+' ΑΠΟ '+chosen.length+' ΔΙΑΓΡΑΦΕΣ.'+(failures.length?'\n'+failures.join('\n'):'')+(protectedCount?'\nΠΡΟΣΤΑΤΕΥΜΕΝΑ: '+protectedCount:'');msg.textContent=result;if(failures.length)alert(result);
+ }catch(e){msg.textContent='ΣΦΑΛΜΑ ΔΙΑΓΡΑΦΗΣ: '+e.message;alert(msg.textContent);}
+ finally{documentsBusy=false;setDocumentDeletionControls();}
 }
 
 function selectedDepartments(){
@@ -2882,7 +2981,7 @@ function normalizeAllStoredText(){
 window.addEventListener("DOMContentLoaded",async()=>{
   document.getElementById('docsDialog').addEventListener('cancel',e=>{if(documentsBusy)e.preventDefault();});
   document.getElementById('docsDialog').addEventListener('close',()=>{
-    ++docsReadGeneration;documentsRecordId=null;sharedDisplayed=[];displayedDocs=[];actualDocFolderNames.clear();
+    ++docsReadGeneration;documentsRecordId=null;sharedDisplayed=[];displayedDocs=[];actualDocFolderNames.clear();closeDocumentDeletion();
     resetSearchFiles();if(searchQuery()){render();queueSearchFiles();}
     document.getElementById('docsFolders').replaceChildren();document.getElementById('docsInput').value='';
   });
