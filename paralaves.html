@@ -1067,8 +1067,12 @@ function dateISO(value){
   return y+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
 }
 function formatDateGR(value){
-  const s=String(value??'').trim(),iso=dateISO(s);
-  return iso?iso.split('-').reverse().join('/'):s;
+  const s=String(value??'').trim();
+  // ISO timestamps in old records must not leak into date-only fields.
+  const iso=dateISO(s)||dateISO(s.match(/^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}/)?.[1]);
+  if(!iso)return s;
+  const [y,m,d]=iso.split('-');
+  return d+'/'+m+'.'+y;
 }
 function formatDateTimeGR(value){
   if(value===null||value===undefined||value==='')return '';
@@ -1077,7 +1081,7 @@ function formatDateTimeGR(value){
   const d=value instanceof Date?value:new Date(value);
   if(!Number.isFinite(d.getTime()))return String(value);
   const p=n=>String(n).padStart(2,'0');
-  return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+String(d.getFullYear()).padStart(4,'0')+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+'.'+String(d.getFullYear()).padStart(4,'0')+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
 }
 
 function renderSummaryReceiptTotals(net,vat){
@@ -2315,7 +2319,7 @@ function readQuantityOnlyWorkbook(bytes){
   let used=0;
   for(const {col,date} of dateCols){
    const cell=sheet[XLSX.utils.encode_cell({r:ri,c:col})];
-   if(cell?.f)throw Error('Η παραλαβή '+date+' στη γραμμή '+(ri+1)+' είναι τύπος, όχι καταχωρισμένη ποσότητα.');
+   if(cell?.f)throw Error('Η παραλαβή '+formatDateGR(date)+' στη γραμμή '+(ri+1)+' είναι τύπος, όχι καταχωρισμένη ποσότητα.');
    const raw=row[col];if(raw===''||raw===null||raw===undefined)continue;
    const quantity=typeof raw==='number'?raw:strictAmount(String(raw).trim());
    if(!Number.isFinite(quantity)||quantity<0)throw Error('Μη έγκυρη ποσότητα στη γραμμή '+(ri+1)+', στήλη '+(col+1));
@@ -2784,14 +2788,14 @@ async function resetAllContractReceipts(){
  for(const date of document.querySelectorAll('input[type="date"]')){
   const wrap=document.createElement('span');wrap.style.cssText='display:flex;align-items:center;gap:6px;position:relative;margin-top:5px;width:100%;max-width:100%';
   date.parentNode.insertBefore(wrap,date);wrap.appendChild(date);
-  const text=document.createElement('input');text.type='text';text.placeholder='ΗΗ/ΜΜ/ΕΕΕΕ';text.inputMode='text';text.maxLength=10;text.autocomplete='off';text.setAttribute('aria-label',(date.closest('label')?.firstChild?.textContent?.trim()||'Ημερομηνία')+' (ΗΗ/ΜΜ/ΕΕΕΕ)');text.style.cssText='width:145px;min-width:0;max-width:100%;text-transform:none';wrap.insertBefore(text,date);
+  const text=document.createElement('input');text.type='text';text.placeholder='ΗΗ/ΜΜ.ΕΕΕΕ';text.inputMode='text';text.maxLength=10;text.autocomplete='off';text.setAttribute('aria-label',(date.closest('label')?.firstChild?.textContent?.trim()||'Ημερομηνία')+' (ΗΗ/ΜΜ.ΕΕΕΕ)');text.style.cssText='width:145px;min-width:0;max-width:100%;text-transform:none';wrap.insertBefore(text,date);
   date.lang='el-GR';date.tabIndex=-1;date.setAttribute('aria-hidden','true');date.style.cssText='position:absolute;right:0;bottom:0;width:38px;height:38px;opacity:0;pointer-events:none';
   const button=document.createElement('button');button.type='button';button.textContent='📅';button.setAttribute('aria-label','Άνοιγμα ημερολογίου');button.title='Άνοιγμα ημερολογίου';button.style.cssText='flex:0 0 auto;padding:6px 9px;min-width:34px';wrap.appendChild(button);
   const sync=()=>{text.value=formatDateGR(nativeValue.get.call(date));text.setCustomValidity('');};
   const syncDisabled=()=>{text.disabled=button.disabled=nativeDisabled.get.call(date);};
   Object.defineProperty(date,'value',{configurable:true,get(){return nativeValue.get.call(this)},set(v){nativeValue.set.call(this,dateISO(v));sync();}});
   Object.defineProperty(date,'disabled',{configurable:true,get(){return nativeDisabled.get.call(this)},set(v){nativeDisabled.set.call(this,v);syncDisabled();}});
-  const update=()=>{const iso=dateISO(text.value);nativeValue.set.call(date,iso);text.setCustomValidity(text.value.trim()&&!iso?'Συμπλήρωσε έγκυρη ημερομηνία ΗΗ/ΜΜ/ΕΕΕΕ':'');date.dispatchEvent(new Event('change',{bubbles:true}));};
+  const update=()=>{const iso=dateISO(text.value);nativeValue.set.call(date,iso);text.setCustomValidity(text.value.trim()&&!iso?'Συμπλήρωσε έγκυρη ημερομηνία ΗΗ/ΜΜ.ΕΕΕΕ':'');date.dispatchEvent(new Event('change',{bubbles:true}));};
   text.addEventListener('input',update);text.addEventListener('blur',()=>{if(date.value)sync();});
   date.addEventListener('input',sync);date.addEventListener('change',()=>{if(date.value)sync();});
   date.form?.addEventListener('reset',()=>queueMicrotask(sync));
