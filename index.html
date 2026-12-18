@@ -3532,5 +3532,118 @@ input:not([type]),input[type="text"],input[type="search"],textarea,input[type="e
  }
 })();
 </script>
+<script id="sym-entry-keyboard">
+/* Excel-style entry navigation, shared by INDEX and PARALAVES. */
+(() => {
+  'use strict';
+  const selector = 'input, select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]';
+  const chat = '#cc-panel, #cc-root, #cc-text, [data-keyboard-navigation="off"]';
+  function visible(el) {
+    if (!el || !el.getClientRects().length || el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+    const s = getComputedStyle(el);
+    return s.visibility !== 'hidden' && s.visibility !== 'collapse';
+  }
+  function editable(el) {
+    return el instanceof HTMLElement && el.matches(selector) && !el.closest(chat) &&
+      !el.matches(':disabled, [readonly], [aria-disabled="true"], [tabindex="-1"]') &&
+      !(el instanceof HTMLInputElement && /^(hidden|button|submit|reset|image|file|checkbox|radio|range|color)$/i.test(el.type)) && visible(el);
+  }
+  const fields = root => Array.from(root.querySelectorAll(selector)).filter(editable);
+  const eat = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  function focus(el) {
+    if (!el) return;
+    el.focus();
+    if (el instanceof HTMLInputElement && /^(text|search|tel|url|password|number)$/i.test(el.type)) {
+      try { el.select(); } catch (_) {}
+    }
+  }
+  // Use actual logical table columns, not just the index of the editable input.
+  function tableCells(table) {
+    const occupied = [], map = new Map();
+    Array.from(table.rows).forEach((row, r) => {
+      occupied[r] ||= [];
+      let c = 0;
+      Array.from(row.cells).forEach(cell => {
+        while (occupied[r][c]) c++;
+        const width = Math.max(1, cell.colSpan);
+        const height = cell.rowSpan || (Array.from(row.parentElement.rows).length - row.sectionRowIndex);
+        map.set(cell, {start:c, end:c+width-1});
+        for (let y=r; y<r+height; y++) {
+          occupied[y] ||= [];
+          for (let x=c; x<c+width; x++) occupied[y][x] = cell;
+        }
+        c += width;
+      });
+    });
+    return map;
+  }
+  function tableTarget(field, cell, key, reverse) {
+    const row = cell.parentElement, table = cell.closest('table');
+    const rows = Array.from(table.rows).filter(r => visible(r) && r.closest('table') === table);
+    const ownFields = r => fields(r).filter(f => f.closest('tr') === r && f.closest('table') === table);
+    if (key === 'Tab') {
+      const all = rows.flatMap(ownFields), i = all.indexOf(field);
+      return all[i+(reverse?-1:1)] || null;
+    }
+    const columns = tableCells(table), col = columns.get(cell).start;
+    const currentFields = ownFields(row).filter(f => f.closest('td,th') === cell);
+    const offset = currentFields.indexOf(field);
+    for (let i=rows.indexOf(row)+(reverse?-1:1); i>=0 && i<rows.length; i+=reverse?-1:1) {
+      const r = rows[i];
+      if (r.parentElement.tagName === 'THEAD' || r.parentElement.tagName === 'TFOOT') continue;
+      const candidates = ownFields(r);
+      // A section heading is not a data row.
+      if (!candidates.length && r.cells.length === 1 && r.cells[0].colSpan > 1) continue;
+      const matching = candidates.filter(f => {
+        const span = columns.get(f.closest('td,th'));
+        return span && span.start <= col && span.end >= col;
+      });
+      return matching[offset] || matching[0] || null;
+    }
+    return null;
+  }
+  // Forms use CSS grids; use actual layout to honor full-width fields and responsive columns.
+  function gridFor(field) {
+    for (let p=field.parentElement; p && p!==document.body; p=p.parentElement) {
+      if (/^(inline-)?grid$/.test(getComputedStyle(p).display) && fields(p).length>1) return p;
+      if (p.matches('dialog, form')) break;
+    }
+    return null;
+  }
+  function gridItem(field, grid) {
+    let item=field;
+    while (item.parentElement && item.parentElement!==grid) item=item.parentElement;
+    return item.getBoundingClientRect();
+  }
+  function gridTarget(field, grid, key, reverse) {
+    const all=fields(grid), index=all.indexOf(field);
+    if (key==='Tab') return all[index+(reverse?-1:1)] || null;
+    const here=gridItem(field,grid), actual=field.getBoundingClientRect(), x=actual.left+actual.width/2;
+    const candidates=all.filter(f=>f!==field).map(f=>({f,box:gridItem(f,grid),actual:f.getBoundingClientRect()}))
+      .filter(o=>reverse?o.box.top<here.top-3:o.box.top>here.top+3);
+    if (!candidates.length) return null;
+    const y=(reverse?Math.max:Math.min)(...candidates.map(o=>o.box.top));
+    return candidates.filter(o=>Math.abs(o.box.top-y)<4 && x>=o.box.left-1 && x<=o.box.right+1)
+      .sort((a,b)=>Math.abs(a.actual.left+a.actual.width/2-x)-Math.abs(b.actual.left+b.actual.width/2-x))[0]?.f || null;
+  }
+  document.addEventListener('keydown', e => {
+    if (!['Tab','Enter'].includes(e.key) || e.defaultPrevented || e.isComposing || e.keyCode===229 || e.altKey || e.ctrlKey || e.metaKey) return;
+    const field=e.target;
+    if (!editable(field)) return;
+    const cell=field.closest('td,th'), grid=!cell && gridFor(field);
+    if (cell || grid) {
+      const target=cell?tableTarget(field,cell,e.key,e.shiftKey):gridTarget(field,grid,e.key,e.shiftKey);
+      // At the last field, normal Tab can exit to the action buttons.
+      if (e.key==='Tab' && !target) return;
+      eat(e); focus(target); return;
+    }
+    // Never implicitly submit an entry form by pressing Enter in a data field.
+    // Outside tables/grids, retain ordinary multiline editing and normal Tab order.
+    if (e.key==='Enter' && field.closest('form, dialog, .panel') && !field.matches('textarea,[contenteditable]')) {
+      eat(e);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
